@@ -599,13 +599,15 @@ if (collaboration.mode === "shared") {
         return;
       }
 
-      collaboration.connected = true;
+collaboration.connected = true;
 
 refreshCollaborationBar();
 
 requestSnapshot();
 
-    /* MOTTA STATUS FRA SERVER */
+});
+
+/* MOTTA STATUS FRA SERVER */
 
     socket.addEventListener("message", event => {
 
