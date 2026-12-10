@@ -1,8 +1,10 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-/* OPSIX – Savnet helikopter
-   Server 3.0.0 – Grunnoppsett */
+/* ==========================================
+   OPSIX – SAVNET HELIKOPTER
+   SERVER – TILKOBLINGSTEST
+   ========================================== */
 
 export class SarSession extends DurableObject {
 
@@ -10,11 +12,10 @@ export class SarSession extends DurableObject {
     super(ctx, env);
   }
 
-  async getStatus() {
+  async health() {
     return {
-      status: "online",
-      durableObject: true,
-      version: "3.0.0"
+      status: "ok",
+      durableObject: "connected"
     };
   }
 
@@ -26,21 +27,47 @@ export default {
 
     const url = new URL(request.url);
 
-    if (url.pathname === "/health") {
-
-      const id = env.SAR_SESSIONS.idFromName("health-check");
-      const stub = env.SAR_SESSIONS.get(id);
-
-      return Response.json(await stub.getStatus());
-
+    if (request.method !== "GET") {
+      return new Response("Method not allowed", {
+        status: 405
+      });
     }
 
-    return Response.json({
-      service: "OPSIX Savnet helikopter",
-      version: "3.0.0",
-      status: "online",
-      mode: "development"
-    });
+    if (url.pathname !== "/health") {
+      return new Response("OPSIX SAR Server", {
+        status: 200
+      });
+    }
+
+    try {
+
+      const id = env.SAR_SESSIONS.idFromName(
+        "connection-test"
+      );
+
+      const session = env.SAR_SESSIONS.get(id);
+
+      const result = await session.health();
+
+      return Response.json({
+        service: "OPSIX Savnet helikopter",
+        version: "3.0.0",
+        worker: "connected",
+        ...result
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      return Response.json({
+        status: "error",
+        message: "Connection test failed"
+      }, {
+        status: 500
+      });
+
+    }
 
   }
 
