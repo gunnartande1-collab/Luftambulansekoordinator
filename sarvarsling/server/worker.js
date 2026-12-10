@@ -272,6 +272,39 @@ async webSocketMessage(socket, message) {
     return;
   }
 
+   /* REDIGERINGSSTATUS */
+
+if (data.type === "editing") {
+
+  if (
+    typeof data.key !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,100}$/.test(data.key) ||
+    typeof data.active !== "boolean"
+  ) {
+    return;
+  }
+
+  const outgoing = JSON.stringify({
+    type: "editing",
+    key: data.key,
+    active: data.active,
+    role
+  });
+
+  for (const client of this.ctx.getWebSockets()) {
+
+    if (
+      client !== socket &&
+      client.readyState === 1
+    ) {
+      try {
+        client.send(outgoing);
+      } catch {}
+    }
+  }
+
+  return;
+}
   if (data.type !== "field-update") return;
 
   const key = data.key;
@@ -395,7 +428,7 @@ export default {
 
       return json({
         service: "OPSIX Savnet helikopter",
-        version: "3.2.0",
+        version: "3.3.0",
         worker: "connected",
         ...(await stub.health())
       });
