@@ -1,7 +1,6 @@
-
 /* ============================================================
-   LUFTAMBULANSEKOORDINATOR – SAVNET HELIKOPTER
-   KOMPLETT JAVASCRIPT
+   OPSIX – SAVNET HELIKOPTER
+   JAVASCRIPT 2.1.0
    ============================================================ */
 
 (() => {
@@ -27,7 +26,13 @@
     nextEventId: 1
   };
 
-  let copyTimer = null;
+  const COLLAPSIBLE_ITEMS = new Set([
+    "v1", "k6", "h1", "h2"
+  ]);
+
+  let lastCopiedReport = null;
+  let lastCopiedTime = null;
+  let reportValid = false;
 
   const CRITERIA = {
     1: "Manglende kontakt og rød på Locus og Nødnett",
@@ -41,9 +46,9 @@
     tracking: "Bedt HRS om mobilsporing"
   };
 
-  /* ============================================================
+  /* ==========================================================
      1. SJEKKLISTER
-     ============================================================ */
+     ========================================================== */
 
   const PHASES = [
     {
@@ -188,9 +193,9 @@
     });
   });
 
-  /* ============================================================
+  /* ==========================================================
      2. HJELPEFUNKSJONER
-     ============================================================ */
+     ========================================================== */
 
   function make(tag, className = "", content = null) {
     const element = document.createElement(tag);
@@ -225,15 +230,104 @@
       .trim();
   }
 
-  /* ============================================================
-     3. TELEFONNUMMER – 3+2+3
-     ============================================================ */
+  /* ==========================================================
+     3. INNSTILLINGER – ZOOM OG VISNINGSMODUS
+     ========================================================== */
 
-  function formatPhoneNumber(raw) {
-    if (window.LAK?.formatPhoneNumber) {
-      return window.LAK.formatPhoneNumber(raw);
+  function setupSettings() {
+    const theme = $("#sarTheme");
+    const zoom = $("#sarZoom");
+    const settings = $(".sar-settings");
+
+    if (!theme || !zoom) return;
+
+    const validThemes = ["dark", "light"];
+
+    const validZoom = [
+      "0.8", "0.9", "1", "1.1", "1.25"
+    ];
+
+    try {
+      const savedTheme = localStorage.getItem(
+        "opsix-sar-theme"
+      );
+
+      const savedZoom = localStorage.getItem(
+        "opsix-sar-zoom"
+      );
+
+      theme.value = validThemes.includes(savedTheme)
+        ? savedTheme
+        : "dark";
+
+      zoom.value = validZoom.includes(savedZoom)
+        ? savedZoom
+        : "1";
+
+    } catch (error) {
+      theme.value = "dark";
+      zoom.value = "1";
     }
 
+    function applySettings() {
+      const selectedTheme =
+        validThemes.includes(theme.value)
+          ? theme.value
+          : "dark";
+
+      const selectedZoom =
+        validZoom.includes(zoom.value)
+          ? zoom.value
+          : "1";
+
+      document.documentElement.dataset.theme =
+        selectedTheme;
+
+      document.body.style.zoom = selectedZoom;
+
+      try {
+        localStorage.setItem(
+          "opsix-sar-theme",
+          selectedTheme
+        );
+
+        localStorage.setItem(
+          "opsix-sar-zoom",
+          selectedZoom
+        );
+
+      } catch (error) {
+        // Skjemaet fungerer også uten lokal lagring.
+      }
+    }
+
+    theme.addEventListener("change", applySettings);
+    zoom.addEventListener("change", applySettings);
+
+    document.addEventListener("click", event => {
+      if (
+        settings?.open &&
+        !settings.contains(event.target)
+      ) {
+        settings.open = false;
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && settings?.open) {
+        settings.open = false;
+        $("summary", settings)?.focus();
+      }
+    });
+
+    applySettings();
+  }
+
+  /* ==========================================================
+     4. TELEFONNUMMER OG KLOKKESLETT
+     ========================================================== */
+
+  function formatPhoneNumber(raw) {
     const original = String(raw ?? "").trim();
 
     if (!original) return "";
@@ -267,11 +361,13 @@
     if (match) {
       hours = Number(match[1]);
       minutes = Number(match[2]);
+
     } else if (/^\d{3,4}$/.test(text)) {
       const padded = text.padStart(4, "0");
 
       hours = Number(padded.slice(0, 2));
       minutes = Number(padded.slice(2));
+
     } else {
       return text;
     }
@@ -287,9 +383,9 @@
     );
   }
 
-  /* ============================================================
-     4. TALEGRUPPER OG INDEKS
-     ============================================================ */
+  /* ==========================================================
+     5. TALEGRUPPER OG INDEKS
+     ========================================================== */
 
   const TG = new Map();
 
@@ -447,9 +543,9 @@
     });
   }
 
-  /* ============================================================
-     5. TALEGRUPPER – SKJEMA OG RAPPORT
-     ============================================================ */
+  /* ==========================================================
+     6. TALEGRUPPER – SKJEMA OG RAPPORT
+     ========================================================== */
 
   function formatTgField(raw) {
     const text = String(raw || "").trim();
@@ -487,11 +583,7 @@
 
   function isTalkgroupField(target) {
     return (
-      [
-        "healthTg",
-        "BAPS",
-        "sarTg"
-      ].includes(target.id) ||
+      ["healthTg", "BAPS", "sarTg"].includes(target.id) ||
       target.classList.contains("other-tg-input")
     );
   }
@@ -502,9 +594,9 @@
     target.value = formatTgField(target.value);
   }
 
-  /* ============================================================
-     6. HELIKOPTER OG CREW
-     ============================================================ */
+  /* ==========================================================
+     7. HELIKOPTER OG CREW
+     ========================================================== */
 
   function normalizeResource(raw) {
     const text = String(raw || "").trim();
@@ -564,22 +656,41 @@
         ? "../img/redningsmann.svg"
         : "../img/lege.svg";
     }
+
+    $("#rescuerName")?.setAttribute(
+      "aria-label",
+      police ? "PCM navn" : "HCM navn"
+    );
+
+    $("#rescuerPhone")?.setAttribute(
+      "aria-label",
+      police ? "PCM mobilnummer" : "HCM mobilnummer"
+    );
+
+    $("#doctorName")?.setAttribute(
+      "aria-label",
+      police ? "PCM navn" : "Lege navn"
+    );
+
+    $("#doctorPhone")?.setAttribute(
+      "aria-label",
+      police ? "PCM mobilnummer" : "Lege mobilnummer"
+    );
   }
 
-  /* ============================================================
-     7. POB
-     ============================================================ */
+  /* ==========================================================
+     8. POB
+     ========================================================== */
 
   function setupPob() {
     $$("#pobChips button").forEach(button => {
       button.addEventListener("click", () => {
         const n = Number(button.dataset.pob);
 
-        state.pob = state.pob === n
-          ? null
-          : n;
+        state.pob = state.pob === n ? null : n;
 
         refreshPob();
+        maintainPax();
         updateReport();
       });
     });
@@ -601,9 +712,9 @@
     });
   }
 
-  /* ============================================================
-     8. DYNAMISKE PAX-FELTER
-     ============================================================ */
+  /* ==========================================================
+     9. AUTOMATISKE PAX-FELTER
+     ========================================================== */
 
   function createPaxRow() {
     const row = make("div", "sh-person pax-row");
@@ -619,10 +730,12 @@
     );
 
     const name = make("input", "pax-name");
+
     name.type = "text";
     name.placeholder = "Navn";
 
     const phone = make("input", "pax-phone");
+
     phone.type = "tel";
     phone.placeholder = "Mobilnummer";
     phone.dataset.phoneFormat = "true";
@@ -644,45 +757,43 @@
 
     if (!container) return;
 
-    $$(".pax-row", container).forEach(row => {
+    const expectedPax = Math.max(
+      0,
+      (state.pob ?? 3) - 3
+    );
+
+    let rows = $$(".pax-row", container);
+
+    // Fjern bare tomme PAX-felt.
+    // Registrerte navn og telefonnummer beholdes.
+
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows.length <= expectedPax) break;
+
+      const row = rows[i];
+
       if (
         !paxHasContent(row) &&
         !row.contains(document.activeElement)
       ) {
         row.remove();
+        rows.splice(i, 1);
       }
-    });
-
-    let rows = $$(".pax-row", container);
-
-    if (
-      !rows.length ||
-      paxHasContent(rows[rows.length - 1])
-    ) {
-      container.appendChild(createPaxRow());
     }
 
-    rows = $$(".pax-row", container);
+    // Opprett alle nødvendige PAX-felt umiddelbart.
 
-    const blanks = rows.filter(
-      row => !paxHasContent(row)
-    );
+    while (rows.length < expectedPax) {
+      const row = createPaxRow();
 
-    if (blanks.length > 1) {
-      const keep = blanks.find(
-        row => row.contains(document.activeElement)
-      ) || blanks[blanks.length - 1];
-
-      blanks.forEach(row => {
-        if (row !== keep) row.remove();
-      });
+      container.appendChild(row);
+      rows.push(row);
     }
 
-    $$(".pax-row", container).forEach((row, index) => {
+    rows.forEach((row, index) => {
       const n = index + 1;
 
-      $(".pax-label", row).textContent =
-        "PAX " + n;
+      $(".pax-label", row).textContent = "PAX " + n;
 
       $(".pax-name", row).setAttribute(
         "aria-label",
@@ -694,11 +805,43 @@
         `PAX ${n} mobilnummer`
       );
     });
+
+    const status = $("#pobStatus");
+
+    if (!status) return;
+
+    status.classList.remove("is-warning");
+
+    if (state.pob === null) {
+      status.textContent = rows.length
+        ? "POB ikke valgt – registrerte PAX er beholdt."
+        : "Velg POB";
+
+      if (rows.length) {
+        status.classList.add("is-warning");
+      }
+
+    } else if (state.pob < 3) {
+      status.textContent =
+        "POB under 3 – kontroller faktisk besetning.";
+
+      status.classList.add("is-warning");
+
+    } else if (rows.length > expectedPax) {
+      status.textContent =
+        "POB og PAX avviker. Registrerte opplysninger er beholdt.";
+
+      status.classList.add("is-warning");
+
+    } else {
+      status.textContent =
+        "3 crew + " + expectedPax + " PAX";
+    }
   }
 
-  /* ============================================================
-     9. DYNAMISKE TALEGRUPPER
-     ============================================================ */
+  /* ==========================================================
+     10. DYNAMISKE TALEGRUPPER
+     ========================================================== */
 
   function createOtherTgField() {
     const input = make("input", "other-tg-input");
@@ -763,9 +906,9 @@
     );
   }
 
-  /* ============================================================
-     10. UTLØSENDE KRITERIUM
-     ============================================================ */
+  /* ==========================================================
+     11. UTLØSENDE KRITERIUM
+     ========================================================== */
 
   function setupCriteria() {
     $$("#criteriaButtons button").forEach(button => {
@@ -804,9 +947,95 @@
     }
   }
 
-  /* ============================================================
-     11. BYGG SJEKKLISTER
-     ============================================================ */
+  /* ==========================================================
+     12. KOLLAPS AV SJEKKPUNKTER
+     ========================================================== */
+
+  function setCollapsed(row, collapsed) {
+    if (!row) return;
+
+    const button = $(".sar-collapse", row);
+    const content = $(".sar-collapsible-content", row);
+
+    if (!button || !content) return;
+
+    content.hidden = collapsed;
+
+    row.classList.toggle(
+      "is-collapsed",
+      collapsed
+    );
+
+    button.setAttribute(
+      "aria-expanded",
+      String(!collapsed)
+    );
+
+    button.setAttribute(
+      "aria-label",
+      collapsed ? "Vis underpunkter" : "Skjul underpunkter"
+    );
+
+    button.title = collapsed
+      ? "Vis underpunkter"
+      : "Skjul underpunkter";
+  }
+
+  function addCollapseControl(row, main, item) {
+    if (!COLLAPSIBLE_ITEMS.has(item.id)) return;
+
+    const content = make(
+      "div",
+      "sar-collapsible-content"
+    );
+
+    content.id = "details-" + item.id;
+
+    Array.from(row.children).forEach(child => {
+      if (child !== main) {
+        content.appendChild(child);
+      }
+    });
+
+    row.appendChild(content);
+
+    const button = make(
+      "button",
+      "sar-collapse"
+    );
+
+    button.type = "button";
+
+    button.setAttribute(
+      "aria-controls",
+      content.id
+    );
+
+    button.setAttribute(
+      "aria-expanded",
+      "true"
+    );
+
+    button.setAttribute(
+      "aria-label",
+      "Skjul underpunkter"
+    );
+
+    button.title = "Skjul underpunkter";
+
+    button.addEventListener("click", () => {
+      const expanded =
+        button.getAttribute("aria-expanded") === "true";
+
+      setCollapsed(row, expanded);
+    });
+
+    main.appendChild(button);
+  }
+
+  /* ==========================================================
+     13. BYGG SJEKKLISTER
+     ========================================================== */
 
   function buildChecklist() {
     PHASES.forEach(phase => {
@@ -826,6 +1055,7 @@
 
   function createChecklistRow(item) {
     const row = make("div", "sh-check-row");
+
     row.dataset.row = item.id;
 
     const main = make("div", "sh-check-main");
@@ -844,6 +1074,7 @@
 
     if (item.timed) {
       const time = make("span", "sh-time");
+
       time.dataset.time = item.id;
       main.appendChild(time);
     }
@@ -877,34 +1108,24 @@
       const list = make("ul", "sh-bullet-list");
 
       item.bullets.forEach(text => {
-        list.appendChild(
-          make("li", "", text)
-        );
+        list.appendChild(make("li", "", text));
       });
 
       detail.appendChild(list);
       row.appendChild(detail);
     }
 
-    /* ========================================================
-       KONTAKT AKTUELLE KILDER
-
-       1. Lokal AMK
-       2. Pasient
-       3. Innringer på skadestedet
-       4. Andre ressurser
-       ======================================================== */
+    /* KONTAKT AKTUELLE KILDER */
 
     if (item.subs?.length) {
       const detail = make("div", "sh-detail");
 
       item.subs.forEach((text, index) => {
         const isOtherResource =
-          item.id === "k6" &&
-          index === 3;
+          item.id === "k6" && index === 3;
 
         const sub = make(
-          "label",
+          isOtherResource ? "div" : "label",
           isOtherResource
             ? "sh-sub sh-other-resource"
             : "sh-sub"
@@ -914,6 +1135,11 @@
 
         check.type = "checkbox";
         check.dataset.sub = item.id + ":" + index;
+
+        check.setAttribute(
+          "aria-label",
+          text
+        );
 
         sub.appendChild(check);
 
@@ -933,10 +1159,9 @@
           );
 
           sub.appendChild(other);
+
         } else {
-          sub.appendChild(
-            make("span", "", text)
-          );
+          sub.appendChild(make("span", "", text));
         }
 
         if (item.subTimed) {
@@ -1000,9 +1225,7 @@
       row.appendChild(createSarInformation());
     }
 
-    /* ========================================================
-       AVSLUTNING
-       ======================================================== */
+    /* AVSLUTNING */
 
     if (item.extra === "closure") {
       const closure = make("div", "sh-closure");
@@ -1019,7 +1242,6 @@
 
       description.id = "closureReason";
       description.rows = 3;
-
       description.placeholder =
         "Skriv begrunnelse for avslutning";
 
@@ -1027,9 +1249,7 @@
       row.appendChild(closure);
     }
 
-    /* ========================================================
-       AVVIK
-       ======================================================== */
+    /* AVVIK */
 
     if (item.extra === "deviation") {
       const closure = make("div", "sh-closure");
@@ -1051,31 +1271,27 @@
       row.appendChild(closure);
     }
 
+    /* KOLLAPS */
+
+    addCollapseControl(row, main, item);
+
     return row;
   }
 
-  /* ============================================================
-     12. SAR-SPØRSMÅL
-     ============================================================ */
+  /* ==========================================================
+     14. SAR-SPØRSMÅL
+     ========================================================== */
 
   function createSarInformation() {
     const detail = make("div", "sh-detail");
     const list = make("ul", "sh-bullet-list");
 
     list.appendChild(
-      make(
-        "li",
-        "",
-        "Gi informasjon fra rapportteksten"
-      )
+      make("li", "", "Gi informasjon fra rapportteksten")
     );
 
     list.appendChild(
-      make(
-        "li",
-        "",
-        "Oppgi hvilke LA-ressurser som er varslet"
-      )
+      make("li", "", "Oppgi hvilke LA-ressurser som er varslet")
     );
 
     const elt = make("li");
@@ -1146,9 +1362,7 @@
   function createChoiceGroup(key, title, options) {
     const row = make("div", "sh-question-row");
 
-    row.appendChild(
-      make("span", "", title)
-    );
+    row.appendChild(make("span", "", title));
 
     const buttons = make(
       "div",
@@ -1156,11 +1370,7 @@
     );
 
     options.forEach(option => {
-      const button = make(
-        "button",
-        "",
-        option
-      );
+      const button = make("button", "", option);
 
       button.type = "button";
       button.dataset.answer = key;
@@ -1174,9 +1384,9 @@
     return row;
   }
 
-  /* ============================================================
-     13. TIDSREGISTRERING
-     ============================================================ */
+  /* ==========================================================
+     15. TIDSREGISTRERING
+     ========================================================== */
 
   function mainEventKey(id) {
     return "i:" + id;
@@ -1222,9 +1432,9 @@
     ).trim();
   }
 
-  /* ============================================================
-     14. HOVEDPUNKTER
-     ============================================================ */
+  /* ==========================================================
+     16. HOVEDPUNKTER
+     ========================================================== */
 
   function changeMainCheckbox(id, checked) {
     const item = ITEM_MAP.get(id);
@@ -1236,9 +1446,7 @@
       id === "d3" &&
       !value("closureReason")
     ) {
-      alert(
-        "Skriv begrunnelse for avslutning først."
-      );
+      alert("Skriv begrunnelse for avslutning først.");
 
       refreshChecklist();
       $("#closureReason")?.focus();
@@ -1251,9 +1459,7 @@
       id === "d4" &&
       !value("deviationNumber")
     ) {
-      alert(
-        "Skriv inn avviksnummer eller referanse først."
-      );
+      alert("Skriv inn avviksnummer eller referanse først.");
 
       refreshChecklist();
       $("#deviationNumber")?.focus();
@@ -1268,6 +1474,7 @@
 
       if (!checked) {
         removeEventsFor(key);
+
       } else if (!eventsFor(key).length) {
         addEvent(
           key,
@@ -1279,7 +1486,7 @@
       }
     }
 
-    /* ATCC */
+    /* ATCC – eksisterende logikk */
 
     if (id === "k5") {
       if (checked && state.answers.atcc) {
@@ -1288,32 +1495,30 @@
 
       if (!checked && state.answers.atcc === "Ja") {
         state.answers.atcc = null;
-        removeEventsFor(answerEventKey("atcc"));
+
+        removeEventsFor(
+          answerEventKey("atcc")
+        );
       }
     }
 
-    /* Kontaktkilder */
-
-    if (id === "k6" && !checked) {
-      item.subs.forEach((_, index) => {
-        state.sub["k6:" + index] = false;
-
-        removeEventsFor(
-          subEventKey("k6", index)
-        );
-      });
-    }
+    /*
+      Kontaktkilder:
+      Gjenåpning av hovedpunktet skal ikke
+      slette underpunkter eller klokkeslett.
+    */
 
     refreshChecklist();
     updateReport();
   }
 
-  /* ============================================================
-     15. UNDERPUNKTER
-     ============================================================ */
+  /* ==========================================================
+     17. UNDERPUNKTER
+     ========================================================== */
 
   function changeSubCheckbox(key, checked) {
     const [id, indexText] = key.split(":");
+
     const item = ITEM_MAP.get(id);
     const index = Number(indexText);
 
@@ -1327,9 +1532,7 @@
       index === 3 &&
       !value("otherContactResource")
     ) {
-      alert(
-        "Skriv inn hvilken ressurs som er kontaktet."
-      );
+      alert("Skriv inn hvilken ressurs som er kontaktet.");
 
       refreshChecklist();
       $("#otherContactResource")?.focus();
@@ -1347,28 +1550,26 @@
       if (checked) {
         const title =
           id === "k6" && index === 3
-            ? "Kontaktet: " +
-              value("otherContactResource")
-            : "Kontaktet: " +
-              item.subs[index];
+            ? "Kontaktet: " + value("otherContactResource")
+            : "Kontaktet: " + item.subs[index];
 
         addEvent(eventKey, title);
       }
     }
 
-    if (id === "k6") {
-      state.checked.k6 = item.subs.some(
-        (_, i) => Boolean(state.sub["k6:" + i])
-      );
-    }
+    /*
+      Hovedpunktet k6 fullføres manuelt.
+      Én kontaktet kilde skal ikke automatisk
+      fullføre eller kollapse hele punktet.
+    */
 
     refreshChecklist();
     updateReport();
   }
 
-  /* ============================================================
-     16. JA/NEI/UAVKLART
-     ============================================================ */
+  /* ==========================================================
+     18. JA / NEI / UAVKLART
+     ========================================================== */
 
   function changeAnswer(key, selected) {
     if (!(key in state.answers)) return;
@@ -1391,56 +1592,33 @@
       );
     }
 
-    /* ATCC */
+    /* ATCC – eksisterende logikk */
 
     if (key === "atcc") {
       if (next === "Ja") {
         state.checked.k5 = true;
-
-        removeEventsFor(
-          mainEventKey("k5")
-        );
       } else {
         state.checked.k5 = false;
-
-        removeEventsFor(
-          mainEventKey("k5")
-        );
       }
+
+      removeEventsFor(
+        mainEventKey("k5")
+      );
     }
 
-    /* MOBILSPORING */
-
-    if (key === "tracking") {
-      if (next === "Ja") {
-        state.checked.h1 = true;
-      } else {
-        state.checked.h1 = false;
-      }
-    }
+    /*
+      SAR-varsling fullføres manuelt.
+      Svar på mobilsporing skal ikke alene
+      markere hele SAR-varslingen som gjennomført.
+    */
 
     refreshChecklist();
     updateReport();
   }
 
-  /* ============================================================
-     17. AUTOMATISK AVHUKING VED AVSLUTNING
-
-     NY FUNKSJON
-
-     Når begrunnelse skrives:
-       - Huk av Aksjonen avsluttet
-       - Registrer klokkeslett
-       - Oppdater rapport
-
-     Når avviksnummer skrives:
-       - Huk av Meld avvik
-       - Oppdater rapport
-
-     Når feltet tømmes:
-       - Fjern avhuking
-       - Fjern tilhørende registrering
-     ============================================================ */
+  /* ==========================================================
+     19. AVSLUTNING OG AVVIK
+     ========================================================== */
 
   function updateClosureFromText() {
     const reason = value("closureReason");
@@ -1453,8 +1631,6 @@
     const eventKey = mainEventKey("d3");
 
     if (hasReason) {
-      /* Registrer kun første gang feltet fylles ut */
-
       if (!eventsFor(eventKey).length) {
         addEvent(
           eventKey,
@@ -1463,16 +1639,13 @@
         );
       }
 
-      /* Oppdater begrunnelsen uten å endre klokkeslett */
-
       const event = eventsFor(eventKey)[0];
 
       if (event) {
         event.note = reason;
       }
-    } else {
-      /* Fjern tidsregistrering hvis begrunnelsen slettes */
 
+    } else {
       if (wasChecked || eventsFor(eventKey).length) {
         removeEventsFor(eventKey);
       }
@@ -1483,23 +1656,17 @@
   }
 
   function updateDeviationFromText() {
-    const deviationNumber = value("deviationNumber");
-
-    const hasDeviation = Boolean(deviationNumber);
-
-    /* Automatisk avhuking */
-
-    state.checked.d4 = hasDeviation;
-
-    /* Rapporten bruker avviksnummeret direkte fra feltet */
+    state.checked.d4 = Boolean(
+      value("deviationNumber")
+    );
 
     refreshChecklist();
     updateReport();
   }
 
-  /* ============================================================
-     18. SJEKKLISTEHENDELSER
-     ============================================================ */
+  /* ==========================================================
+     20. SJEKKLISTEHENDELSER
+     ========================================================== */
 
   function setupChecklistEvents() {
     document.addEventListener("change", event => {
@@ -1514,6 +1681,7 @@
           target.dataset.check,
           target.checked
         );
+
       } else if (target.dataset.sub) {
         changeSubCheckbox(
           target.dataset.sub,
@@ -1541,9 +1709,9 @@
     });
   }
 
-  /* ============================================================
-     19. OPPDATER SJEKKLISTEN
-     ============================================================ */
+  /* ==========================================================
+     21. OPPDATER SJEKKLISTEN
+     ========================================================== */
 
   function refreshChecklist() {
     PHASES.forEach(phase => {
@@ -1554,6 +1722,9 @@
 
         const checked =
           Boolean(state.checked[item.id]);
+
+        const wasChecked =
+          row.classList.contains("is-done");
 
         const checkbox = $(
           `[data-check="${item.id}"]`,
@@ -1569,6 +1740,21 @@
           checked
         );
 
+        /*
+          Kollaps automatisk ved gjennomføring.
+          Åpne automatisk ved fjerning av avhuking.
+
+          Manuell åpning beholdes selv om andre
+          felter i skjemaet oppdateres.
+        */
+
+        if (
+          COLLAPSIBLE_ITEMS.has(item.id) &&
+          wasChecked !== checked
+        ) {
+          setCollapsed(row, checked);
+        }
+
         /* UNDERPUNKTER */
 
         $$("[data-sub]", row).forEach(sub => {
@@ -1583,9 +1769,7 @@
           );
 
           if (time) {
-            const event = eventsFor(
-              "s:" + key
-            )[0];
+            const event = eventsFor("s:" + key)[0];
 
             time.textContent =
               active && event
@@ -1619,6 +1803,7 @@
             time.textContent = atccEvent
               ? clock(atccEvent.time)
               : "";
+
           } else {
             time.textContent =
               latest ? clock(latest.time) : "";
@@ -1634,10 +1819,7 @@
         state.answers[button.dataset.answer] ===
         button.dataset.value;
 
-      button.classList.toggle(
-        "active",
-        active
-      );
+      button.classList.toggle("active", active);
 
       button.setAttribute(
         "aria-pressed",
@@ -1650,8 +1832,7 @@
     const atcc = $("#atccDetail");
 
     if (atcc) {
-      atcc.hidden =
-        state.answers.atcc !== "Ja";
+      atcc.hidden = state.answers.atcc !== "Ja";
     }
 
     /* ELT OG MOBILSPORING */
@@ -1668,16 +1849,17 @@
     }
   }
 
-  /* ============================================================
-     20. SKJEMAHENDELSER
-     ============================================================ */
+  /* ==========================================================
+     22. SKJEMAHENDELSER
+     ========================================================== */
 
   function autoGrowTextarea(textarea) {
     if (!textarea) return;
 
     textarea.style.height = "auto";
+
     textarea.style.height =
-      textarea.scrollHeight + "px";
+      Math.max(30, textarea.scrollHeight) + "px";
   }
 
   function setupFormEvents() {
@@ -1688,10 +1870,6 @@
     form.addEventListener("submit", event => {
       event.preventDefault();
     });
-
-    /* ========================================================
-       OPPDATER RAPPORT MENS MAN SKRIVER
-       ======================================================== */
 
     form.addEventListener("input", event => {
       const target = event.target;
@@ -1709,32 +1887,20 @@
       }
 
       if (
-        target.classList.contains(
-          "sh-nbko-note"
-        )
+        target.classList.contains("sh-nbko-note")
       ) {
         autoGrowTextarea(target);
       }
-
-      /* ======================================================
-         NYTT: AUTOMATISK AVHUKING VED AVSLUTNING
-         ====================================================== */
 
       if (target.id === "closureReason") {
         updateClosureFromText();
         return;
       }
 
-      /* ======================================================
-         NYTT: AUTOMATISK AVHUKING VED AVVIKSNUMMER
-         ====================================================== */
-
       if (target.id === "deviationNumber") {
         updateDeviationFromText();
         return;
       }
-
-      /* ANDRE RESSURSER */
 
       if (
         target.id === "otherContactResource" &&
@@ -1747,27 +1913,24 @@
         if (event) {
           event.title =
             "Kontaktet: " +
-            value("otherContactResource");
+            (
+              value("otherContactResource") ||
+              "Annen ressurs – ikke angitt"
+            );
         }
       }
 
       updateReport();
     });
 
-    /* ========================================================
-       NORMALISER FELTER VED FOKUSSKIFTE
-       ======================================================== */
+    /* NORMALISERING VED FOKUSSKIFTE */
 
     form.addEventListener("focusout", event => {
       const target = event.target;
 
-      /* TALEGRUPPER */
-
       if (isTalkgroupField(target)) {
         normalizeTalkgroupField(target);
       }
-
-      /* REGISTRERINGSNUMMER */
 
       if (target.id === "registration") {
         target.value = normalizeRegistration(
@@ -1777,8 +1940,6 @@
         updateCrewRoles();
       }
 
-      /* TELEFONNUMMER */
-
       const isPhoneField =
         [
           "pilotPhone",
@@ -1787,24 +1948,17 @@
         ].includes(target.id) ||
         target.classList.contains("pax-phone");
 
-      if (
-        isPhoneField &&
-        !window.LAK?.formatPhoneNumber
-      ) {
+      if (isPhoneField) {
         target.value = formatPhoneNumber(
           target.value
         );
       }
-
-      /* RESSURS-ID */
 
       if (target.id === "resourceId") {
         target.value = normalizeResource(
           target.value
         );
       }
-
-      /* KLOKKESLETT */
 
       if (
         target.id === "departureTime" ||
@@ -1814,8 +1968,6 @@
           target.value
         );
       }
-
-      /* DYNAMISKE FELTER */
 
       if (target.closest("#traineeContainer")) {
         maintainPax();
@@ -1829,9 +1981,9 @@
     });
   }
 
-  /* ============================================================
-     21. CREW OG PAX I RAPPORT
-     ============================================================ */
+  /* ==========================================================
+     23. CREW OG PAX I RAPPORT
+     ========================================================== */
 
   function personLine(role, nameId, phoneId) {
     const name = value(nameId);
@@ -1850,7 +2002,6 @@
 
   function paxLines() {
     return $$("#traineeContainer .pax-row")
-      .filter(paxHasContent)
       .map((row, index) => {
         const name =
           $(".pax-name", row)?.value.trim() || "";
@@ -1861,16 +2012,19 @@
 
         return (
           "PAX " + (index + 1) + ": " +
-          [name, phone]
-            .filter(Boolean)
-            .join(" – ")
+          (
+            [name, phone]
+              .filter(Boolean)
+              .join(" – ") ||
+            "Ikke registrert"
+          )
         );
       });
   }
 
-  /* ============================================================
-     22. RAPPORTGENERATOR
-     ============================================================ */
+  /* ==========================================================
+     24. RAPPORTGENERATOR
+     ========================================================== */
 
   function generateReport() {
     const separator =
@@ -1885,39 +2039,68 @@
 
       "SIST KJENTE POSISJON:",
       "UTM: " + value("utmPosition"),
-      "Grader/desimalminutter: " +
-        value("dmmPosition"),
+      "Grader/desimalminutter: " + value("dmmPosition"),
       "Stedsnavn: " + value("placeName"),
       separator,
 
       "HELIKOPTER:",
       "Ressurs-ID: " +
         normalizeResource(value("resourceId")),
+
       "Reg.nr.: " +
         normalizeRegistration(value("registration")),
+
       "Callsign: " + value("callsign"),
-      "POB: " + (state.pob ?? ""),
+      "POB: " + (state.pob ?? "")
+    ];
+
+    const paxCount =
+      $$("#traineeContainer .pax-row").length;
+
+    if (state.pob !== null) {
+      const expectedPax =
+        Math.max(0, state.pob - 3);
+
+      if (state.pob < 3) {
+        lines.push(
+          "MERK: POB under 3 – faktisk besetning må avklares."
+        );
+
+      } else if (paxCount > expectedPax) {
+        lines.push(
+          "MERK: Avvik mellom POB og registrerte PAX."
+        );
+      }
+
+    } else if (paxCount > 0) {
+      lines.push(
+        "MERK: POB ikke valgt – PAX-opplysninger er beholdt."
+      );
+    }
+
+    lines.push(
       separator,
 
       "FLIGHT FOLLOWING:",
       "Fra: " + value("fromLocation"),
       "Til: " + value("toLocation"),
-      "Planlagt flyrute: " +
-        value("plannedRoute"),
+      "Planlagt flyrute: " + value("plannedRoute"),
+
       "Tatt av: " +
         formatTimeInput(value("departureTime")),
+
       "ETA: " +
         formatTimeInput(value("etaTime")),
+
       separator,
 
       "UTLØSENDE KRITERIUM:",
       CRITERIA[state.criterion] || ""
-    ];
+    );
 
     if (state.criterion === 3) {
       lines.push(
-        "Observasjoner: " +
-        value("observations")
+        "Observasjoner: " + value("observations")
       );
     }
 
@@ -1948,8 +2131,6 @@
       separator,
       "KRONOLOGISK HENDELSESLOGG:"
     );
-
-    /* SORTER HENDELSER KRONOLOGISK */
 
     const events = [...state.events].sort(
       (a, b) =>
@@ -2018,14 +2199,8 @@
       if (
         event.key === mainEventKey("h3")
       ) {
-        note = getNote("h3") || note;
+        note = getNote("h3");
       }
-
-      /* ======================================================
-         AVSLUTNING
-
-         HENT ALLTID OPPDATERT BEGRUNNELSE FRA FELTET
-         ====================================================== */
 
       if (
         event.key === mainEventKey("d3")
@@ -2034,8 +2209,6 @@
 
         note = value("closureReason") || note;
       }
-
-      /* HINDRE DOBBEL ATCC-RAPPORTERING */
 
       if (
         event.key === mainEventKey("k5") &&
@@ -2052,11 +2225,7 @@
       );
     });
 
-    /* ========================================================
-       AVVIK
-
-       AUTOMATISK OPPDATERT FRA AVVIKSNUMMER-FELTET
-       ======================================================== */
+    /* AVVIK */
 
     if (
       state.checked.d4 ||
@@ -2076,9 +2245,54 @@
     return lines.join("\n");
   }
 
-  /* ============================================================
-     23. OPPDATER RAPPORT
-     ============================================================ */
+  /* ==========================================================
+     25. KOPIERINGSSTATUS
+     ========================================================== */
+
+  function refreshCopyStatus() {
+    const output = $("#reportOutput");
+    const status = $("#reportStatus");
+    const button = $("#copyButton");
+    const label = $("#copyButtonText");
+
+    if (!output || !status || !button || !label) {
+      return;
+    }
+
+    const isCopied =
+      lastCopiedReport !== null &&
+      lastCopiedReport === output.value;
+
+    button.classList.toggle(
+      "is-copied",
+      isCopied
+    );
+
+    button.classList.remove("is-error");
+
+    label.textContent = isCopied
+      ? "Rapport kopiert"
+      : "Kopier tekst";
+
+    if (!lastCopiedTime) {
+      status.textContent =
+        "Oppdateres automatisk";
+
+    } else if (isCopied) {
+      status.textContent =
+        "Sist kopiert kl. " +
+        clock(lastCopiedTime);
+
+    } else {
+      status.textContent =
+        "Endret siden siste kopiering kl. " +
+        clock(lastCopiedTime);
+    }
+  }
+
+  /* ==========================================================
+     26. OPPDATER RAPPORT
+     ========================================================== */
 
   function updateReport() {
     const output = $("#reportOutput");
@@ -2088,35 +2302,44 @@
     try {
       output.value = generateReport();
 
-      const status = $("#reportStatus");
+      reportValid = true;
 
-      if (status) {
-        status.textContent =
-          "Oppdateres automatisk";
-      }
+      $("#copyButton").disabled = false;
+      $("#printButton").disabled = false;
+
+      refreshCopyStatus();
+
     } catch (error) {
-      console.error(
-        "Rapportfeil:",
-        error
-      );
+      console.error("Rapportfeil:", error);
+
+      reportValid = false;
+
+      $("#copyButton").disabled = true;
+      $("#printButton").disabled = true;
 
       const status = $("#reportStatus");
 
       if (status) {
         status.textContent =
-          "Rapportfeil – kontroller konsollen";
+          "Rapportfeil – kontroller skjemaet";
       }
     }
   }
 
-  /* ============================================================
-     24. KOPIER RAPPORT
-     ============================================================ */
+  /* ==========================================================
+     27. KOPIER RAPPORT
+     ========================================================== */
 
   async function copyReport() {
     const output = $("#reportOutput");
+    const button = $("#copyButton");
+    const label = $("#copyButtonText");
 
-    if (!output) return;
+    if (!output || !button || !label || !reportValid) {
+      return;
+    }
+
+    const textToCopy = output.value;
 
     let copied = false;
 
@@ -2126,10 +2349,11 @@
         window.isSecureContext
       ) {
         await navigator.clipboard.writeText(
-          output.value
+          textToCopy
         );
 
         copied = true;
+
       } else {
         output.focus();
         output.select();
@@ -2138,44 +2362,41 @@
 
         output.setSelectionRange(0, 0);
       }
+
     } catch (error) {
-      console.error(
-        "Kopiering feilet:",
-        error
-      );
+      console.error("Kopiering feilet:", error);
     }
 
-    const label = $("#copyButtonText");
+    if (copied) {
+      lastCopiedReport = textToCopy;
+      lastCopiedTime = new Date();
 
-    if (!label) return;
+      if (reportValid) {
+        refreshCopyStatus();
+      }
 
-    label.textContent =
-      copied
-        ? "Tekst kopiert"
-        : "Kopiering feilet";
+    } else {
+      button.classList.remove("is-copied");
+      button.classList.add("is-error");
 
-    clearTimeout(copyTimer);
-
-    copyTimer = setTimeout(() => {
-      label.textContent = "Kopier tekst";
-    }, 5000);
+      label.textContent = "Kopiering feilet";
+    }
   }
 
-  /* ============================================================
-     25. SKRIV UT RAPPORT
-     ============================================================ */
+  /* ==========================================================
+     28. SKRIV UT RAPPORT
+     ========================================================== */
 
   function printReport() {
+    if (!reportValid) return;
+
     const report =
       $("#reportOutput")?.value || "";
 
     const win = window.open("", "_blank");
 
     if (!win) {
-      alert(
-        "Nettleseren blokkerte utskriftsvinduet."
-      );
-
+      alert("Nettleseren blokkerte utskriftsvinduet.");
       return;
     }
 
@@ -2207,9 +2428,9 @@
     win.print();
   }
 
-  /* ============================================================
-     26. TØM SKJEMA
-     ============================================================ */
+  /* ==========================================================
+     29. TØM SKJEMA
+     ========================================================== */
 
   function resetAll() {
     if (
@@ -2236,6 +2457,9 @@
     state.events = [];
     state.nextEventId = 1;
 
+    lastCopiedReport = null;
+    lastCopiedTime = null;
+
     $("#traineeContainer")?.replaceChildren();
     $("#otherTgContainer")?.replaceChildren();
 
@@ -2246,21 +2470,32 @@
     refreshCriteria();
     updateCrewRoles();
     refreshChecklist();
+
+    /* Åpne alle sjekklister og underpunkter */
+
+    $$(".sh-phase").forEach(phase => {
+      phase.open = true;
+    });
+
+    $$(".sh-check-row").forEach(row => {
+      setCollapsed(row, false);
+    });
+
     updateReport();
 
     $$(".sh-nbko-note").forEach(
       autoGrowTextarea
     );
 
-    $(".form-panel")?.scrollTo({
+    window.scrollTo({
       top: 0,
-      behavior: "smooth"
+      behavior: "auto"
     });
   }
 
-  /* ============================================================
-     27. TILBAKEMELDING
-     ============================================================ */
+  /* ==========================================================
+     30. TILBAKEMELDING
+     ========================================================== */
 
   function sendFeedback() {
     const subject = encodeURIComponent(
@@ -2278,9 +2513,9 @@
       "&body=" + body;
   }
 
-  /* ============================================================
-     28. KNAPPER
-     ============================================================ */
+  /* ==========================================================
+     31. KNAPPER
+     ========================================================== */
 
   function setupButtons() {
     $("#copyButton")?.addEventListener(
@@ -2304,9 +2539,9 @@
     );
   }
 
-  /* ============================================================
-     29. OPPSTART
-     ============================================================ */
+  /* ==========================================================
+     32. OPPSTART
+     ========================================================== */
 
   function initialize() {
     if (
@@ -2321,6 +2556,8 @@
     }
 
     try {
+      setupSettings();
+
       initializeTgRegister();
       buildChecklist();
 
@@ -2338,13 +2575,22 @@
       updateReport();
 
       console.info(
-        "Savnet helikopter – skjema initialisert."
+        "OPSIX – Savnet helikopter 2.1.0 initialisert."
       );
+
     } catch (error) {
       console.error(
         "Savnet helikopter – oppstartsfeil:",
         error
       );
+
+      reportValid = false;
+
+      const copyButton = $("#copyButton");
+      const printButton = $("#printButton");
+
+      if (copyButton) copyButton.disabled = true;
+      if (printButton) printButton.disabled = true;
 
       const status = $("#reportStatus");
 
@@ -2360,6 +2606,7 @@
       "DOMContentLoaded",
       initialize
     );
+
   } else {
     initialize();
   }
