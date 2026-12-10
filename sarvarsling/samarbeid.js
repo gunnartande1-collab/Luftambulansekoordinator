@@ -1,12 +1,15 @@
 
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   SAMARBEID 3.0.0
-   TRINN 1 – BRUKERGRENSESNITT
+   SAMARBEID 3.1.0
+   TRINN 2 – AKSJONER OG DELTAKERE
    ============================================================ */
 
 (() => {
   "use strict";
+
+  const SERVER =
+    "https://opsix-sar-savnet-helikopter.gunnartande1.workers.dev";
 
   const $ = (selector, root = document) =>
     root.querySelector(selector);
@@ -15,7 +18,14 @@
     mode: null,
     role: null,
     actionCode: null,
-    connected: false
+    token: null,
+    connected: false,
+    socket: null,
+    busy: false,
+    participants: {
+      LA1: false,
+      LA2: false
+    }
   };
 
   /* ============================================================
@@ -23,6 +33,7 @@
      ============================================================ */
 
   function createStartScreen() {
+
     const screen = document.createElement("section");
 
     screen.id = "sarStartScreen";
@@ -41,7 +52,6 @@
           type="button"
           id="sarCreateAction"
           class="sar-start-button sar-create-button"
-          disabled
         >
           Opprett aksjon
         </button>
@@ -58,7 +68,7 @@
           placeholder="Oppgi aksjonskode"
           autocomplete="off"
           spellcheck="false"
-          disabled
+          maxlength="40"
         >
 
         <button
@@ -81,8 +91,9 @@
         </button>
 
         <p class="sar-start-info">
-          Samarbeidsmodus er under utvikling.
-          Lokal modus fungerer som tidligere.
+          Testversjon 3.1.0.
+          Kun fiktive opplysninger.
+          Skjemadata synkroniseres ikke ennå.
         </p>
 
         <p
@@ -103,6 +114,7 @@
      ============================================================ */
 
   function createCollaborationBar() {
+
     const bar = document.createElement("section");
 
     bar.id = "sarCollaborationBar";
@@ -117,7 +129,10 @@
           class="sar-connection-dot"
         ></span>
 
-        <span id="sarConnectionStatus">
+        <span
+          id="sarConnectionStatus"
+          role="status"
+        >
           Lokal modus
         </span>
 
@@ -169,6 +184,15 @@
 
         <button
           type="button"
+          id="sarReconnect"
+          class="sar-small-button"
+          hidden
+        >
+          Koble til igjen
+        </button>
+
+        <button
+          type="button"
           id="sarLeaveAction"
           class="sar-small-button"
         >
@@ -186,6 +210,7 @@
      ============================================================ */
 
   function showStartScreen() {
+
     const screen = $("#sarStartScreen");
     const bar = $("#sarCollaborationBar");
     const form = $(".app-shell");
@@ -196,6 +221,7 @@
   }
 
   function showForm() {
+
     const screen = $("#sarStartScreen");
     const bar = $("#sarCollaborationBar");
     const form = $(".app-shell");
@@ -206,16 +232,450 @@
   }
 
   /* ============================================================
+     STATUSMELDINGER
+     ============================================================ */
+
+  function setStartStatus(message = "") {
+
+    const status = $("#sarStartStatus");
+
+    if (!status) return;
+
+    status.textContent = message;
+    status.hidden = !message;
+  }
+
+  function normalizeCode(value) {
+
+    return String(value || "")
+      .replace(/[\s-]/g, "")
+      .toUpperCase();
+  }
+
+  function validCode(value) {
+
+    return /^[A-F0-9]{24}$/.test(
+      normalizeCode(value)
+    );
+  }
+
+  function refreshStartButtons() {
+
+    const create = $("#sarCreateAction");
+    const join = $("#sarJoinAction");
+    const local = $("#sarLocalMode");
+    const input = $("#sarJoinCode");
+
+    if (create) {
+      create.disabled = collaboration.busy;
+    }
+
+    if (join) {
+      join.disabled =
+        collaboration.busy ||
+        !validCode(input?.value);
+    }
+
+    if (local) {
+      local.disabled = collaboration.busy;
+    }
+
+    if (input) {
+      input.disabled = collaboration.busy;
+    }
+  }
+
+  function setBusy(busy) {
+
+    collaboration.busy = busy;
+
+    refreshStartButtons();
+  }
+
+  /* ============================================================
+     KOMMUNIKASJON MED SERVER
+     ============================================================ */
+
+  async function api(path, token = null) {
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 15000);
+
+    try {
+
+      const headers = {
+        "Content-Type": "application/json"
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch(
+        `${SERVER}${path}`,
+        {
+          method: "POST",
+          headers,
+          cache: "no-store",
+          signal: controller.signal
+        }
+      );
+
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(
+          "Serveren returnerte et ugyldig svar."
+        );
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result.error ||
+          "Kunne ikke gjennomføre forespørselen."
+        );
+      }
+
+      return result;
+
+    } finally {
+
+      clearTimeout(timeout);
+    }
+  }
+
+  /* ============================================================
+     OPPRETT AKSJON – LA1
+     ============================================================ */
+
+  async function createAction() {
+
+    if (collaboration.busy) return;
+
+    setBusy(true);
+
+    setStartStatus(
+      "Oppretter aksjon..."
+    );
+
+    try {
+
+      const result = await api("/api/create");
+
+      if (
+        !validCode(result.code) ||
+        !result.token ||
+        result.role !== "LA1"
+      ) {
+        throw new Error(
+          "Ugyldig svar fra serveren."
+        );
+      }
+
+      collaboration.mode = "shared";
+      collaboration.role = "LA1";
+      collaboration.actionCode = result.code;
+      collaboration.token = result.token;
+
+      collaboration.connected = false;
+
+      collaboration.participants = {
+        LA1: false,
+        LA2: false
+      };
+
+      setStartStatus("");
+
+      refreshCollaborationBar();
+
+      showForm();
+
+      connectSocket();
+
+    } catch (error) {
+
+      setStartStatus(
+        error.name === "AbortError"
+          ? "Serveren svarte ikke. Prøv igjen."
+          : error.message ||
+            "Kunne ikke opprette aksjon."
+      );
+
+    } finally {
+
+      setBusy(false);
+    }
+  }
+
+  /* ============================================================
+     BLI MED I AKSJON – LA2
+     ============================================================ */
+
+  async function joinAction() {
+
+    if (collaboration.busy) return;
+
+    const code = normalizeCode(
+      $("#sarJoinCode")?.value
+    );
+
+    if (!validCode(code)) {
+
+      setStartStatus(
+        "Oppgi en gyldig aksjonskode."
+      );
+
+      return;
+    }
+
+    setBusy(true);
+
+    setStartStatus(
+      "Kobler til aksjon..."
+    );
+
+    try {
+
+      const result = await api(
+        `/api/${code}/join`
+      );
+
+      if (
+        !result.token ||
+        result.role !== "LA2"
+      ) {
+        throw new Error(
+          "Ugyldig svar fra serveren."
+        );
+      }
+
+      collaboration.mode = "shared";
+      collaboration.role = "LA2";
+      collaboration.actionCode = code;
+      collaboration.token = result.token;
+
+      collaboration.connected = false;
+
+      collaboration.participants = {
+        LA1: false,
+        LA2: false
+      };
+
+      setStartStatus("");
+
+      refreshCollaborationBar();
+
+      showForm();
+
+      connectSocket();
+
+    } catch (error) {
+
+      setStartStatus(
+        error.name === "AbortError"
+          ? "Serveren svarte ikke. Prøv igjen."
+          : error.message ||
+            "Kunne ikke bli med i aksjonen."
+      );
+
+    } finally {
+
+      setBusy(false);
+    }
+  }
+
+  /* ============================================================
+     WEBSOCKET – SANNTIDSTILKOBLING
+     ============================================================ */
+
+  function connectSocket() {
+
+    if (
+      collaboration.mode !== "shared" ||
+      !collaboration.actionCode ||
+      !collaboration.token
+    ) {
+      return;
+    }
+
+    if (collaboration.socket) {
+
+      const previous = collaboration.socket;
+
+      collaboration.socket = null;
+
+      try {
+        previous.close();
+      } catch {}
+    }
+
+    collaboration.connected = false;
+
+    collaboration.participants = {
+      LA1: false,
+      LA2: false
+    };
+
+    refreshCollaborationBar();
+
+    const url = new URL(
+      `${SERVER}/api/` +
+      `${collaboration.actionCode}/connect`
+    );
+
+    url.protocol = "wss:";
+
+    url.searchParams.set(
+      "token",
+      collaboration.token
+    );
+
+    let socket;
+
+    try {
+
+      socket = new WebSocket(url);
+
+    } catch {
+
+      refreshCollaborationBar();
+
+      return;
+    }
+
+    collaboration.socket = socket;
+
+    const reconnect = $("#sarReconnect");
+
+    if (reconnect) {
+      reconnect.hidden = true;
+    }
+
+    const status = $("#sarConnectionStatus");
+
+    if (status) {
+      status.textContent = "Kobler til...";
+    }
+
+    const timeout = setTimeout(() => {
+
+      if (
+        collaboration.socket === socket &&
+        socket.readyState === WebSocket.CONNECTING
+      ) {
+        socket.close();
+      }
+
+    }, 15000);
+
+    /* TILKOBLET */
+
+    socket.addEventListener("open", () => {
+
+      clearTimeout(timeout);
+
+      if (collaboration.socket !== socket) {
+        return;
+      }
+
+      collaboration.connected = true;
+
+      refreshCollaborationBar();
+    });
+
+    /* MOTTA STATUS FRA SERVER */
+
+    socket.addEventListener("message", event => {
+
+      if (collaboration.socket !== socket) {
+        return;
+      }
+
+      if (event.data === "pong") return;
+
+      let message;
+
+      try {
+
+        message = JSON.parse(event.data);
+
+      } catch {
+
+        return;
+      }
+
+      if (message.type === "presence") {
+
+        collaboration.participants = {
+          LA1: message.participants?.LA1 === true,
+          LA2: message.participants?.LA2 === true
+        };
+
+        refreshCollaborationBar();
+      }
+
+      // Synkronisering av skjemadata
+      // implementeres i neste versjon.
+    });
+
+    /* FRAKOBLET */
+
+    socket.addEventListener("close", () => {
+
+      clearTimeout(timeout);
+
+      if (collaboration.socket !== socket) {
+        return;
+      }
+
+      collaboration.connected = false;
+
+      collaboration.participants = {
+        LA1: false,
+        LA2: false
+      };
+
+      refreshCollaborationBar();
+    });
+
+    /* TILKOBLINGSFEIL */
+
+    socket.addEventListener("error", () => {
+
+      if (collaboration.socket !== socket) {
+        return;
+      }
+
+      collaboration.connected = false;
+
+      collaboration.participants = {
+        LA1: false,
+        LA2: false
+      };
+
+      refreshCollaborationBar();
+    });
+  }
+
+  /* ============================================================
      LOKAL MODUS
      ============================================================ */
 
   function startLocalMode() {
+
+    clearCollaboration();
+
     collaboration.mode = "local";
-    collaboration.role = null;
-    collaboration.actionCode = null;
-    collaboration.connected = false;
+
+    setStartStatus("");
 
     refreshCollaborationBar();
+
     showForm();
   }
 
@@ -224,12 +684,20 @@
      ============================================================ */
 
   function refreshCollaborationBar() {
+
     const status = $("#sarConnectionStatus");
     const dot = $("#sarConnectionDot");
+
     const information = $("#sarActionInformation");
     const participants = $("#sarParticipants");
+
     const code = $("#sarActionCode");
-    const leaveButton = $("#sarLeaveAction");
+
+    const leave = $("#sarLeaveAction");
+    const reconnect = $("#sarReconnect");
+
+    const la1 = $("#sarParticipantLA1");
+    const la2 = $("#sarParticipantLA2");
 
     if (!status || !dot) return;
 
@@ -239,24 +707,38 @@
       "is-local"
     );
 
+    /* LOKAL MODUS */
+
     if (collaboration.mode === "local") {
+
       status.textContent = "Lokal modus";
 
       dot.classList.add("is-local");
 
-      if (information) information.hidden = true;
-      if (participants) participants.hidden = true;
+      if (information) {
+        information.hidden = true;
+      }
 
-      if (leaveButton) {
-        leaveButton.textContent = "Tilbake";
+      if (participants) {
+        participants.hidden = true;
+      }
+
+      if (reconnect) {
+        reconnect.hidden = true;
+      }
+
+      if (leave) {
+        leave.textContent = "Tilbake";
       }
 
       return;
     }
 
+    /* SAMARBEIDSMODUS */
+
     status.textContent = collaboration.connected
-      ? "Tilkoblet"
-      : "Ikke tilkoblet";
+      ? `Tilkoblet som ${collaboration.role} – testmodus`
+      : `Frakoblet – ${collaboration.role}`;
 
     dot.classList.add(
       collaboration.connected
@@ -264,16 +746,69 @@
         : "is-disconnected"
     );
 
-    if (information) information.hidden = false;
-    if (participants) participants.hidden = false;
+    if (information) {
+      information.hidden = false;
+    }
+
+    if (participants) {
+      participants.hidden = false;
+    }
 
     if (code) {
+
       code.textContent =
         collaboration.actionCode || "–";
     }
 
-    if (leaveButton) {
-      leaveButton.textContent = "Forlat aksjon";
+    if (la1) {
+
+      la1.textContent =
+        collaboration.role === "LA1"
+          ? "LA1 (deg)"
+          : "LA1";
+
+      la1.classList.toggle(
+        "is-online",
+        collaboration.connected &&
+        collaboration.participants.LA1
+      );
+
+      la1.title =
+        collaboration.connected &&
+        collaboration.participants.LA1
+          ? "LA1 er tilkoblet"
+          : "LA1 er ikke bekreftet tilkoblet";
+    }
+
+    if (la2) {
+
+      la2.textContent =
+        collaboration.role === "LA2"
+          ? "LA2 (deg)"
+          : "LA2";
+
+      la2.classList.toggle(
+        "is-online",
+        collaboration.connected &&
+        collaboration.participants.LA2
+      );
+
+      la2.title =
+        collaboration.connected &&
+        collaboration.participants.LA2
+          ? "LA2 er tilkoblet"
+          : "LA2 er ikke bekreftet tilkoblet";
+    }
+
+    if (reconnect) {
+
+      reconnect.hidden =
+        collaboration.connected;
+    }
+
+    if (leave) {
+
+      leave.textContent = "Forlat aksjon";
     }
   }
 
@@ -282,46 +817,151 @@
      ============================================================ */
 
   async function copyActionCode() {
+
     if (!collaboration.actionCode) return;
 
     const button = $("#sarCopyCode");
 
     try {
+
       await navigator.clipboard.writeText(
         collaboration.actionCode
       );
 
       if (button) {
+
         button.textContent = "Kopiert";
 
         setTimeout(() => {
+
           button.textContent = "Kopier kode";
+
         }, 2000);
       }
-    } catch (error) {
-      console.error(
-        "Kunne ikke kopiere aksjonskode:",
-        error
+
+    } catch {
+
+      window.prompt(
+        "Kopier aksjonskoden:",
+        collaboration.actionCode
       );
     }
   }
 
   /* ============================================================
-     TILBAKE TIL START
+     NULLSTILL SAMARBEIDSSTATUS
 
-     Skjemaet tømmes ikke.
+     Selve skjemaet tømmes ikke.
      ============================================================ */
 
-  function leaveAction() {
+  function clearCollaboration() {
+
+    const socket = collaboration.socket;
+
+    collaboration.socket = null;
+
+    if (socket) {
+
+      try {
+        socket.close(1000);
+      } catch {}
+    }
+
+    collaboration.mode = null;
+    collaboration.role = null;
+    collaboration.actionCode = null;
+    collaboration.token = null;
+    collaboration.connected = false;
+
+    collaboration.participants = {
+      LA1: false,
+      LA2: false
+    };
+  }
+
+  /* ============================================================
+     FORLAT AKSJON
+     ============================================================ */
+
+  async function leaveAction() {
+
     if (collaboration.mode === "local") {
-      collaboration.mode = null;
+
+      clearCollaboration();
 
       showStartScreen();
 
       return;
     }
 
-    // Serverstyrt avslutning implementeres senere.
+    if (
+      collaboration.mode !== "shared" ||
+      collaboration.busy
+    ) {
+      return;
+    }
+
+    const isOwner =
+      collaboration.role === "LA1";
+
+    const confirmed = window.confirm(
+
+      isOwner
+
+        ? "Du er aksjonseier. Forlater du " +
+          "aksjonen nå, mister du tilgangen " +
+          "som LA1 i denne testversjonen. " +
+          "Aksjonen slettes ikke. Fortsette?"
+
+        : "Ønsker du å forlate aksjonen?"
+    );
+
+    if (!confirmed) return;
+
+    setBusy(true);
+
+    const leave = $("#sarLeaveAction");
+
+    if (leave) {
+      leave.disabled = true;
+    }
+
+    try {
+
+      await api(
+        `/api/${collaboration.actionCode}/leave`,
+        collaboration.token
+      );
+
+      clearCollaboration();
+
+      const input = $("#sarJoinCode");
+
+      if (input) {
+        input.value = "";
+      }
+
+      showStartScreen();
+
+      setStartStatus(
+        "Du har forlatt aksjonen."
+      );
+
+    } catch (error) {
+
+      window.alert(
+        "Kunne ikke forlate aksjonen: " +
+        (error.message || "Ukjent feil.")
+      );
+
+    } finally {
+
+      setBusy(false);
+
+      if (leave) {
+        leave.disabled = false;
+      }
+    }
   }
 
   /* ============================================================
@@ -329,6 +969,43 @@
      ============================================================ */
 
   function setupEvents() {
+
+    $("#sarCreateAction")?.addEventListener(
+      "click",
+      createAction
+    );
+
+    $("#sarJoinAction")?.addEventListener(
+      "click",
+      joinAction
+    );
+
+    $("#sarJoinCode")?.addEventListener(
+      "input",
+      () => {
+
+        setStartStatus("");
+
+        refreshStartButtons();
+      }
+    );
+
+    $("#sarJoinCode")?.addEventListener(
+      "keydown",
+      event => {
+
+        if (
+          event.key === "Enter" &&
+          !$("#sarJoinAction")?.disabled
+        ) {
+
+          event.preventDefault();
+
+          joinAction();
+        }
+      }
+    );
+
     $("#sarLocalMode")?.addEventListener(
       "click",
       startLocalMode
@@ -337,6 +1014,11 @@
     $("#sarCopyCode")?.addEventListener(
       "click",
       copyActionCode
+    );
+
+    $("#sarReconnect")?.addEventListener(
+      "click",
+      connectSocket
     );
 
     $("#sarLeaveAction")?.addEventListener(
@@ -350,6 +1032,7 @@
      ============================================================ */
 
   function initialize() {
+
     const header = document.querySelector(
       ".sar-header, .opsix-header, header"
     );
@@ -357,8 +1040,9 @@
     const form = $(".app-shell");
 
     if (!header || !form) {
+
       console.error(
-        "OPSIX Samarbeid: Fant ikke skjema eller toppfelt."
+        "OPSIX Samarbeid: Fant ikke skjema."
       );
 
       return;
@@ -372,21 +1056,26 @@
     header.after(screen, bar);
 
     setupEvents();
+
+    refreshStartButtons();
+
     showStartScreen();
 
     console.info(
-      "OPSIX Samarbeid 3.0.0 initialisert."
+      "OPSIX Samarbeid 3.1.0 initialisert."
     );
   }
 
   if (document.readyState === "loading") {
+
     document.addEventListener(
       "DOMContentLoaded",
       initialize
     );
+
   } else {
+
     initialize();
   }
 
 })();
-
