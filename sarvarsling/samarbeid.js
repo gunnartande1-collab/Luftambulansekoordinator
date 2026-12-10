@@ -221,6 +221,22 @@
   }
 
   function showForm() {
+     const resetButton = $("#resetButton");
+
+if (resetButton) {
+
+  resetButton.disabled =
+    collaboration.mode === "shared";
+
+  resetButton.title =
+    collaboration.mode === "shared"
+      ? "Tømming er ikke tilgjengelig i testmodus"
+      : "Tøm skjema";
+}
+
+if (collaboration.mode === "shared") {
+  setSyncFieldsEnabled(false);
+}
 
     const screen = $("#sarStartScreen");
     const bar = $("#sarCollaborationBar");
@@ -585,8 +601,9 @@
 
       collaboration.connected = true;
 
-      refreshCollaborationBar();
-    });
+refreshCollaborationBar();
+
+requestSnapshot();
 
     /* MOTTA STATUS FRA SERVER */
 
@@ -619,13 +636,13 @@
         refreshCollaborationBar();
       }
 
-      // Synkronisering av skjemadata
-      // implementeres i neste versjon.
+     handleSyncMessage(message);
     });
 
     /* FRAKOBLET */
 
     socket.addEventListener("close", () => {
+       
 
       clearTimeout(timeout);
 
@@ -634,6 +651,8 @@
       }
 
       collaboration.connected = false;
+       snapshotReceived = false;
+       setSyncFieldsEnabled(false);
 
       collaboration.participants = {
         LA1: false,
@@ -652,6 +671,8 @@
       }
 
       collaboration.connected = false;
+       snapshotReceived = false;
+       setSyncFieldsEnabled(false);
 
       collaboration.participants = {
         LA1: false,
@@ -662,22 +683,242 @@
     });
   }
 
+   
+/* ============================================================
+   SANNTIDSSYNKRONISERING 3.2.0
+   ORDINÆRE SKJEMAFELTER
+   ============================================================ */
+
+const SYNC_FIELDS = new Set([
+  "healthTg",
+  "BAPS",
+  "sarTg",
+  "utmPosition",
+  "dmmPosition",
+  "placeName",
+  "resourceId",
+  "registration",
+  "callsign",
+  "fromLocation",
+  "toLocation",
+  "plannedRoute",
+  "departureTime",
+  "etaTime"
+]);
+
+const fieldRevisions = new Map();
+
+let applyingRemoteUpdate = false;
+let snapshotReceived = false;
+
+function sendSyncMessage(data) {
+
+  const socket = collaboration.socket;
+
+  if (
+    collaboration.mode !== "shared" ||
+    !socket ||
+    socket.readyState !== WebSocket.OPEN
+  ) {
+    return false;
+  }
+
+  socket.send(JSON.stringify(data));
+
+  return true;
+}
+
+function setSyncFieldsEnabled(enabled) {
+
+  for (const id of SYNC_FIELDS) {
+
+    const field = document.getElementById(id);
+
+    if (field) {
+      field.readOnly = !enabled;
+    }
+  }
+}
+
+function requestSnapshot() {
+
+  snapshotReceived = false;
+
+  fieldRevisions.clear();
+
+  setSyncFieldsEnabled(false);
+
+  sendSyncMessage({
+    type: "get-state"
+  });
+}
+
+function applyRemoteField(key, entry) {
+
+  if (!SYNC_FIELDS.has(key)) return;
+
+  const field = document.getElementById(key);
+
+  if (
+    !field ||
+    !entry ||
+    typeof entry.value !== "string"
+  ) {
+    return;
+  }
+
+  const revision = Number(entry.revision || 0);
+
+  const previousRevision =
+    fieldRevisions.get(key) || 0;
+
+  if (revision < previousRevision) return;
+
+  fieldRevisions.set(key, revision);
+
+  if (field.value === entry.value) return;
+
+  applyingRemoteUpdate = true;
+
+  try {
+
+    field.value = entry.value;
+
+    field.dispatchEvent(
+      new Event("input", {
+        bubbles: true
+      })
+    );
+
+  } finally {
+
+    applyingRemoteUpdate = false;
+  }
+}
+
+function handleSyncMessage(message) {
+
+  if (message.type === "snapshot") {
+
+    applyingRemoteUpdate = true;
+
+    try {
+
+      for (const key of SYNC_FIELDS) {
+
+        const entry = message.fields?.[key] || {
+          value: "",
+          revision: 0
+        };
+
+        applyRemoteField(key, entry);
+      }
+
+    } finally {
+
+      applyingRemoteUpdate = false;
+    }
+
+    snapshotReceived = true;
+
+    setSyncFieldsEnabled(true);
+
+    return;
+  }
+
+  if (message.type === "field-update") {
+
+    applyRemoteField(
+      message.key,
+      message
+    );
+
+    return;
+  }
+
+  if (message.type === "error") {
+
+    window.alert(
+      message.message ||
+      "Synkroniseringsfeil."
+    );
+  }
+}
+
+function sendFieldUpdate(event) {
+
+  if (
+    applyingRemoteUpdate ||
+    collaboration.mode !== "shared" ||
+    !snapshotReceived
+  ) {
+    return;
+  }
+
+  const field = event.target;
+
+  if (!field || !SYNC_FIELDS.has(field.id)) {
+    return;
+  }
+
+  const sent = sendSyncMessage({
+    type: "field-update",
+    key: field.id,
+    value: field.value
+  });
+
+  if (!sent) {
+
+    setSyncFieldsEnabled(false);
+
+    const status = $("#sarConnectionStatus");
+
+    if (status) {
+      status.textContent =
+        "Frakoblet – endring ikke sendt";
+    }
+  }
+}
+
+function setupSynchronization() {
+
+  const form = $("#missingHelicopterForm");
+
+  if (!form) return;
+
+  form.addEventListener(
+    "change",
+    sendFieldUpdate
+  );
+
+  form.addEventListener(
+    "focusout",
+    sendFieldUpdate
+  );
+}
+
   /* ============================================================
      LOKAL MODUS
      ============================================================ */
 
-  function startLocalMode() {
+function startLocalMode() {
 
-    clearCollaboration();
+  clearCollaboration();
 
-    collaboration.mode = "local";
+  collaboration.mode = "local";
 
-    setStartStatus("");
+  snapshotReceived = false;
 
-    refreshCollaborationBar();
+  fieldRevisions.clear();
 
-    showForm();
-  }
+  setSyncFieldsEnabled(true);
+
+  setStartStatus("");
+
+  refreshCollaborationBar();
+
+  showForm();
+}
 
   /* ============================================================
      STATUSLINJE
@@ -1055,11 +1296,13 @@
 
     header.after(screen, bar);
 
-    setupEvents();
+ setupEvents();
 
-    refreshStartButtons();
+setupSynchronization();
 
-    showStartScreen();
+refreshStartButtons();
+
+showStartScreen();
 
     console.info(
       "OPSIX Samarbeid 3.1.0 initialisert."
