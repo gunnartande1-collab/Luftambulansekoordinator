@@ -1,58 +1,61 @@
-
-
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   DESIGN 2.0
+   DESIGN 2.1.0
    ============================================================ */
 
 body.savnet-side {
-  --sh-bg: #edf1f5;
-  --sh-surface: #ffffff;
-  --sh-text: #17212b;
-  --sh-muted: #667085;
-  --sh-border: #cbd5e1;
-  --sh-border-light: #e2e8f0;
-  --sh-blue: #0066a1;
-  --sh-blue-light: #eaf5fb;
+  --sh-bg: #dfe5eb;
+  --sh-surface: #eaf0f4;
+  --sh-text: #202b39;
+  --sh-muted: #536172;
+  --sh-border: #bdc9d4;
+  --sh-border-light: #c5d0da;
+  --sh-blue: #526a84;
+  --sh-blue-light: #dce5ed;
   --sh-input: #ffffff;
+  --sh-input-text: #202b39;
+  --sh-placeholder: #747b85;
   --sh-green: #16834e;
   --sh-red: #c62828;
-  --sh-header: #071426;
-  --sh-radius: 10px;
+  --sh-selected: #526a84;
+  --sh-radius: 8px;
 
   margin: 0;
   min-height: 100vh;
+
   background: var(--sh-bg);
   color: var(--sh-text);
 
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Arial,
-    sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Arial, sans-serif;
 
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.4;
+
+  color-scheme: light;
 }
 
 /* ============================================================
-   KVELDSMODUS
+   MØRK MODUS
    ============================================================ */
 
 html[data-theme="dark"] body.savnet-side {
-  --sh-bg: #0b1420;
-  --sh-surface: #111e2d;
-  --sh-text: #e6edf5;
-  --sh-muted: #a1afbf;
-  --sh-border: #34465b;
-  --sh-border-light: #29394b;
-  --sh-blue: #69b9ef;
-  --sh-blue-light: #18354c;
-  --sh-input: #0d1927;
-  --sh-green: #8cdeb0;
-  --sh-red: #f87171;
-  --sh-header: #071426;
+  --sh-bg: #2f3136;
+  --sh-surface: #3a3d43;
+  --sh-text: #f1f1f1;
+  --sh-muted: #cfcfcf;
+  --sh-border: #62666d;
+  --sh-border-light: #50545b;
+  --sh-blue: #8fb0ff;
+  --sh-blue-light: #454f65;
+  --sh-input: #e2e2e2;
+  --sh-input-text: #171717;
+  --sh-placeholder: #696969;
+  --sh-green: #35c16a;
+  --sh-red: #ef4444;
+  --sh-selected: #526a84;
+
+  color-scheme: dark;
 }
 
 /* ============================================================
@@ -71,11 +74,13 @@ html[data-theme="dark"] body.savnet-side {
 
 .savnet-side button,
 .savnet-side input,
-.savnet-side textarea {
+.savnet-side textarea,
+.savnet-side select {
   font-family: inherit;
 }
 
-.savnet-side button {
+.savnet-side button,
+.savnet-side summary {
   cursor: pointer;
 }
 
@@ -89,6 +94,7 @@ html[data-theme="dark"] body.savnet-side {
   textarea,
   button,
   summary,
+  select,
   a
 ):focus-visible {
   outline: 2px solid var(--sh-blue);
@@ -96,120 +102,143 @@ html[data-theme="dark"] body.savnet-side {
 }
 
 /* ============================================================
-   OPSIX TOPPFELT
+   TOPPFELT
    ============================================================ */
 
-.savnet-side .opsix-header {
+.savnet-side .sar-header {
   position: sticky;
   top: 0;
   z-index: 100;
 
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: space-between;
 
   width: 100%;
-  min-height: 72px;
-  padding: 12px 22px;
-  gap: 16px;
+  min-height: 62px;
+  padding: 8px 14px;
 
-  background: var(--sh-header);
-  color: #ffffff;
-
-  border-bottom: 1px solid #26364a;
+  background: var(--sh-bg);
+  color: var(--sh-text);
 }
 
-.savnet-side .opsix-header-content {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  min-width: 0;
-}
+.savnet-side .sar-header h1 {
+  grid-column: 2;
 
-.savnet-side .opsix-brand {
-  display: inline-block;
-  flex: none;
-
-  color: #ffffff;
-  font-size: 29px;
-  font-weight: 850;
-  letter-spacing: .08em;
-  line-height: 1;
-  text-decoration: none;
-}
-
-.savnet-side .opsix-brand span {
-  color: #62b6ed;
-}
-
-.savnet-side .opsix-header-divider {
-  width: 1px;
-  height: 35px;
-  background: #34465b;
-  flex: none;
-}
-
-.savnet-side .header-title {
-  min-width: 0;
-}
-
-html body.savnet-side .app-eyebrow {
-  margin: 0 0 3px;
-
-  color: #a8b9ce;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .08em;
-}
-
-.savnet-side .header-title h1 {
   margin: 0;
+  padding: 0;
 
-  color: #ffffff;
-  font-size: 22px;
+  text-align: center;
+  font-size: 25px;
   font-weight: 750;
   line-height: 1.2;
   letter-spacing: -.025em;
 }
 
-/* KVELDSMODUSKNAPP */
+/* ============================================================
+   INNSTILLINGER
+   ============================================================ */
 
-html body.savnet-side .theme-toggle {
-  position: static;
-  transform: none;
+.savnet-side .sar-settings {
+  position: relative;
+  grid-column: 3;
+  justify-self: end;
+}
 
-  display: inline-flex;
+.savnet-side .sar-settings > summary {
+  display: flex;
   align-items: center;
   justify-content: center;
 
-  gap: 8px;
-  min-height: 36px;
-  padding: 7px 12px;
+  width: 38px;
+  height: 38px;
 
-  background: #142337;
-  color: #e6edf5;
+  color: var(--sh-text);
+  background: transparent;
 
-  border: 1px solid #34465b;
+  border: 1px solid transparent;
   border-radius: 7px;
 
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
+  list-style: none;
 }
 
-.savnet-side .theme-toggle:hover {
-  background: #20334b;
+.savnet-side .sar-settings > summary:hover,
+.savnet-side .sar-settings[open] > summary {
+  background: var(--sh-surface);
+  border-color: var(--sh-border);
+}
+
+.savnet-side .sar-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.savnet-side .sar-settings > summary::marker {
+  content: "";
+}
+
+.savnet-side .sar-settings-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+
+  width: 215px;
+  padding: 14px;
+
+  background: var(--sh-surface);
+  color: var(--sh-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 8px;
+
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+
+.savnet-side .sar-settings-panel h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.savnet-side .sar-settings-panel label {
+  display: block;
+  margin: 10px 0 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.savnet-side .sar-settings-panel select {
+  display: block;
+
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 13px;
+  color-scheme: light;
+}
+
+.savnet-side .sar-version {
+  margin: 14px 0 0;
+  padding-top: 10px;
+
+  border-top: 1px solid var(--sh-border-light);
+
+  color: var(--sh-muted);
+  font-size: 11px;
+  text-align: center;
 }
 
 /* ============================================================
    HOVEDOPPSETT – TRE KOLONNER
-
-   29 % INFORMASJON
-   41 % OPERATIVE TILTAK
-   30 % RAPPORT
    ============================================================ */
 
-html body.savnet-side .app-shell {
+.savnet-side .app-shell {
   display: grid;
 
   grid-template-columns:
@@ -222,14 +251,12 @@ html body.savnet-side .app-shell {
   width: 100%;
   max-width: none;
 
-  gap: 12px;
-  padding: 12px;
+  gap: 10px;
+  padding: 0 12px 12px;
   margin: 0;
 
   background: var(--sh-bg);
 }
-
-/* Skjemaet dekker de to første kolonnene */
 
 .savnet-side #missingHelicopterForm {
   display: grid;
@@ -241,8 +268,8 @@ html body.savnet-side .app-shell {
     minmax(0, 41fr);
 
   align-items: start;
-  gap: 12px;
 
+  gap: 10px;
   width: 100%;
   min-width: 0;
 
@@ -254,7 +281,7 @@ html body.savnet-side .app-shell {
   display: flex;
   flex-direction: column;
 
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -267,22 +294,21 @@ html body.savnet-side .app-shell {
   min-width: 0;
 
   margin: 0;
-  padding: 13px 14px;
+  padding: 12px;
 
   background: var(--sh-surface);
 
   border: 1px solid var(--sh-border-light);
   border-radius: var(--sh-radius);
-
-  box-shadow: 0 1px 3px rgba(16, 24, 40, .035);
 }
 
 .savnet-side .sh-section h2 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding: 0;
 
   color: var(--sh-text);
-  font-size: 16px;
+
+  font-size: 15px;
   font-weight: 750;
   line-height: 1.3;
   letter-spacing: -.015em;
@@ -303,7 +329,6 @@ html body.savnet-side .app-shell {
 .savnet-side .sh-field > label,
 .savnet-side .sh-tg-card > label {
   color: var(--sh-text);
-
   font-size: 12px;
   font-weight: 650;
   line-height: 1.35;
@@ -324,22 +349,25 @@ html body.savnet-side .app-shell {
 
   width: 100%;
   min-width: 0;
-  min-height: 34px;
+  min-height: 32px;
 
   margin: 0;
-  padding: 7px 9px;
+  padding: 6px 8px;
 
   background: var(--sh-input);
-  color: var(--sh-text);
+  color: var(--sh-input-text);
+
+  -webkit-text-fill-color: var(--sh-input-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 6px;
+  border-radius: 5px;
 
   font-size: 13px;
   line-height: 1.4;
 
-  transition:
-    border-color .12s ease,
+  color-scheme: light;
+
+  transition: border-color .12s ease,
     box-shadow .12s ease;
 }
 
@@ -355,30 +383,25 @@ html body.savnet-side .app-shell {
 
 .savnet-side input::placeholder,
 .savnet-side textarea::placeholder {
-  color: var(--sh-muted);
-  opacity: .8;
+  color: var(--sh-placeholder);
+  -webkit-text-fill-color: var(--sh-placeholder);
+  opacity: 1;
 }
 
 .savnet-side .sh-grid-2 {
   display: grid;
-
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
-
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
 }
 
 .savnet-side .sh-grid-3 {
   display: grid;
-
-  grid-template-columns:
-    repeat(3, minmax(0, 1fr));
-
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .savnet-side .sh-mt {
-  margin-top: 9px;
+  margin-top: 8px;
 }
 
 /* ============================================================
@@ -387,23 +410,19 @@ html body.savnet-side .app-shell {
 
 .savnet-side .sh-tg-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
-
-  gap: 9px;
+  gap: 8px;
   align-items: start;
 }
 
 .savnet-side .sh-tg-card {
   min-width: 0;
-
   padding: 0;
   margin: 0;
 
   background: transparent;
   border: none;
-  border-radius: 0;
 }
 
 .savnet-side .sh-tg-card label {
@@ -418,31 +437,29 @@ html body.savnet-side .app-shell {
 }
 
 /* ============================================================
-   POB – CHIPS
+   POB
    ============================================================ */
 
 .savnet-side .sh-chips {
   display: grid;
-
-  grid-template-columns:
-    repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
 
   gap: 4px;
-  margin: 2px 0 10px;
+  margin: 2px 0 0;
 }
 
 .savnet-side .sh-chips button {
   width: 100%;
   min-width: 0;
-  height: 30px;
+  height: 29px;
 
   padding: 0;
 
   background: var(--sh-input);
-  color: var(--sh-text);
+  color: var(--sh-input-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 6px;
+  border-radius: 5px;
 
   font-size: 12px;
   font-weight: 700;
@@ -453,9 +470,22 @@ html body.savnet-side .app-shell {
 }
 
 .savnet-side .sh-chips button.active {
-  background: #0066a1;
+  background: var(--sh-selected);
   color: #ffffff;
-  border-color: #0066a1;
+  border-color: var(--sh-blue);
+}
+
+.savnet-side #pobStatus {
+  min-height: 16px;
+  margin: 0 0 7px;
+
+  color: var(--sh-muted);
+  font-size: 11px;
+}
+
+.savnet-side #pobStatus.is-warning {
+  color: var(--sh-red);
+  font-weight: 650;
 }
 
 /* ============================================================
@@ -466,8 +496,8 @@ html body.savnet-side .app-shell {
   display: flex;
   flex-direction: column;
 
-  gap: 9px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .savnet-side .sh-person {
@@ -478,8 +508,7 @@ html body.savnet-side .app-shell {
     minmax(0, 1fr);
 
   align-items: center;
-
-  gap: 4px 7px;
+  gap: 3px 6px;
   min-width: 0;
 }
 
@@ -493,13 +522,14 @@ html body.savnet-side .app-shell {
   min-width: 0;
 
   color: var(--sh-text);
+
   font-size: 12px;
   font-weight: 700;
 }
 
 .savnet-side .sh-role img {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 
   object-fit: contain;
   flex: none;
@@ -508,7 +538,11 @@ html body.savnet-side .app-shell {
 .savnet-side #traineeContainer {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
+}
+
+.savnet-side #traineeContainer:empty {
+  display: none;
 }
 
 /* ============================================================
@@ -518,25 +552,24 @@ html body.savnet-side .app-shell {
 .savnet-side .sh-criteria {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .savnet-side .sh-criteria button {
   display: block;
 
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 9px;
 
   background: var(--sh-input);
-  color: var(--sh-text);
+  color: var(--sh-input-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 6px;
+  border-radius: 5px;
 
   font-size: 12px;
   font-weight: 550;
   line-height: 1.4;
-
   text-align: left;
 }
 
@@ -545,19 +578,19 @@ html body.savnet-side .app-shell {
 }
 
 .savnet-side .sh-criteria button.active {
-  background: var(--sh-blue-light);
+  background: var(--sh-selected);
   border-color: var(--sh-blue);
-  color: var(--sh-blue);
-  font-weight: 750;
+  color: #ffffff;
+  font-weight: 700;
 }
 
 /* ============================================================
-   SJEKKLISTER – PUNKT 6–9
+   SJEKKLISTER
    ============================================================ */
 
 .savnet-side details.sh-phase {
   display: block;
-  padding: 13px 14px;
+  padding: 11px 12px;
   background: var(--sh-surface);
 }
 
@@ -575,12 +608,9 @@ html body.savnet-side .app-shell {
 
   list-style: none;
 
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 750;
   line-height: 1.35;
-  letter-spacing: -.015em;
-
-  cursor: pointer;
 }
 
 .savnet-side .sh-phase > summary::-webkit-details-marker {
@@ -609,18 +639,19 @@ html body.savnet-side .app-shell {
 }
 
 .savnet-side .sh-phase-body {
-  padding: 8px 0 0;
+  padding-top: 6px;
 }
 
-/* SJEKKPUNKTER */
+/* ============================================================
+   SJEKKPUNKTER
+   ============================================================ */
 
 .savnet-side .sh-check-row {
-  padding: 8px 0;
+  padding: 6px 0;
 
   background: transparent;
 
-  border-bottom:
-    1px solid var(--sh-border-light);
+  border-bottom: 1px solid var(--sh-border-light);
 }
 
 .savnet-side .sh-check-row:last-child {
@@ -632,7 +663,7 @@ html body.savnet-side .app-shell {
   display: flex;
   align-items: flex-start;
 
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -640,7 +671,7 @@ html body.savnet-side .app-shell {
   display: flex;
   align-items: flex-start;
 
-  gap: 8px;
+  gap: 7px;
 
   flex: 1 1 auto;
   min-width: 0;
@@ -649,12 +680,10 @@ html body.savnet-side .app-shell {
 
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.4;
 
   cursor: pointer;
 }
-
-/* Fullførte punkter forblir lesbare */
 
 .savnet-side .sh-check-row.is-done
 > .sh-check-main
@@ -662,27 +691,78 @@ html body.savnet-side .app-shell {
   color: var(--sh-green);
 }
 
-/* AVHUKINGSBOKSER */
+/* ============================================================
+   KOLLAPS AV GJENNOMFØRTE PUNKTER
+   ============================================================ */
+
+.savnet-side .sar-collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 23px;
+
+  width: 23px;
+  height: 23px;
+  padding: 0;
+
+  background: transparent;
+  color: var(--sh-muted);
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.savnet-side .sar-collapse:hover {
+  background: var(--sh-bg);
+  border-color: var(--sh-border);
+}
+
+.savnet-side .sar-collapse::before {
+  content: "";
+
+  width: 7px;
+  height: 7px;
+
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+
+  transform: rotate(225deg);
+}
+
+.savnet-side .sar-collapse[aria-expanded="false"]::before {
+  transform: rotate(45deg);
+}
+
+.savnet-side .sh-check-row.is-collapsed {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/* ============================================================
+   AVHUKINGSBOKSER
+   ============================================================ */
 
 .savnet-side input[type="checkbox"] {
   appearance: auto;
 
-  flex: 0 0 17px;
+  flex: 0 0 16px;
 
-  width: 17px;
-  height: 17px;
-  min-width: 17px;
-  min-height: 17px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
 
   margin: 1px 0 0;
   padding: 0;
 
-  accent-color: #16834e;
-
+  accent-color: #35a65d;
   cursor: pointer;
 }
 
-/* KLOKKESLETT */
+/* ============================================================
+   KLOKKESLETT
+   ============================================================ */
 
 .savnet-side .sh-time {
   flex: none;
@@ -698,41 +778,43 @@ html body.savnet-side .app-shell {
   white-space: nowrap;
 }
 
-/* UNDERPUNKTER */
+/* ============================================================
+   UNDERPUNKTER
+   ============================================================ */
 
 .savnet-side .sh-detail {
-  margin: 5px 0 0 25px;
+  margin: 4px 0 0 23px;
   min-width: 0;
 }
 
 .savnet-side .sh-bullet-list {
-  margin: 4px 0;
-  padding-left: 17px;
+  margin: 3px 0;
+  padding-left: 16px;
 
   list-style: disc;
 
   color: var(--sh-text);
+
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .savnet-side .sh-bullet-list li {
   display: list-item;
-  margin: 3px 0;
+  margin: 2px 0;
 }
 
 .savnet-side .sh-sub {
   display: flex;
   align-items: center;
 
-  gap: 7px;
-  padding: 4px 0;
+  gap: 6px;
+  padding: 3px 0;
 
   color: var(--sh-text);
+
   font-size: 12px;
   line-height: 1.4;
-
-  cursor: pointer;
 }
 
 .savnet-side .sh-sub > span:nth-child(2) {
@@ -745,16 +827,16 @@ html body.savnet-side .app-shell {
 
   width: 100%;
   min-width: 0;
-  min-height: 30px;
+  min-height: 28px;
 
-  padding: 5px 8px;
+  padding: 5px 7px;
   font-size: 12px;
 }
 
 .savnet-side .sh-info {
   color: var(--sh-muted);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 /* ============================================================
@@ -762,13 +844,13 @@ html body.savnet-side .app-shell {
    ============================================================ */
 
 .savnet-side .sh-question {
-  margin: 7px 0 3px 25px;
-  padding: 8px;
+  margin: 6px 0 3px 23px;
+  padding: 7px;
 
   background: var(--sh-bg);
 
   border: 1px solid var(--sh-border-light);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .savnet-side .sh-question-row {
@@ -777,13 +859,12 @@ html body.savnet-side .app-shell {
   justify-content: space-between;
   flex-wrap: wrap;
 
-  gap: 6px;
-  margin: 5px 0;
+  gap: 5px;
+  margin: 4px 0;
 }
 
 .savnet-side .sh-question-row > span {
   color: var(--sh-text);
-
   font-size: 12px;
   font-weight: 600;
 }
@@ -795,15 +876,15 @@ html body.savnet-side .app-shell {
 }
 
 .savnet-side .sh-answer-buttons button {
-  min-height: 27px;
+  min-height: 25px;
 
-  padding: 4px 10px;
+  padding: 3px 9px;
 
   background: var(--sh-input);
-  color: var(--sh-text);
+  color: var(--sh-input-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 6px;
+  border-radius: 5px;
 
   font-size: 11px;
   font-weight: 650;
@@ -814,9 +895,9 @@ html body.savnet-side .app-shell {
 }
 
 .savnet-side .sh-answer-buttons button.active {
-  background: #0066a1;
+  background: var(--sh-selected);
   color: #ffffff;
-  border-color: #0066a1;
+  border-color: var(--sh-blue);
 }
 
 /* ============================================================
@@ -824,14 +905,14 @@ html body.savnet-side .app-shell {
    ============================================================ */
 
 .savnet-side .sh-closure {
-  margin: 7px 0 0 25px;
+  margin: 6px 0 0 23px;
 }
 
 .savnet-side .sh-closure label,
 .savnet-side .sh-field-label {
   display: block;
 
-  margin: 5px 0 4px;
+  margin: 4px 0;
 
   color: var(--sh-text);
 
@@ -844,7 +925,7 @@ html body.savnet-side .app-shell {
    ============================================================ */
 
 .savnet-side .sh-atcc-question {
-  margin: 6px 0 3px 25px;
+  margin: 5px 0 3px 23px;
   padding: 0;
 
   background: transparent;
@@ -853,19 +934,18 @@ html body.savnet-side .app-shell {
 
 .savnet-side .sh-atcc-question .sh-question-row {
   justify-content: flex-start;
-  gap: 8px;
+  gap: 7px;
 }
 
 .savnet-side .sh-atcc-question .sh-question-row > span {
   color: var(--sh-muted);
-
   font-size: 12px;
   font-weight: 500;
 }
 
 .savnet-side .sh-atcc-question textarea {
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
 }
 
 /* ============================================================
@@ -875,7 +955,7 @@ html body.savnet-side .app-shell {
 .savnet-side .sh-other-resource {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .savnet-side .sh-other-resource .sh-resource-input {
@@ -886,42 +966,29 @@ html body.savnet-side .app-shell {
   max-width: 240px;
 }
 
-.savnet-side .sh-other-resource .sh-resource-label {
-  flex: 1 1 auto;
-}
-
 /* ============================================================
    SAR OG NBKO
    ============================================================ */
 
 .savnet-side .sh-sar-description {
-  margin: 5px 0 8px;
+  margin: 4px 0 6px;
 }
 
 .savnet-side .sh-sar-description textarea {
   width: 100%;
-  min-height: 48px;
-
-  padding: 7px 9px;
-
-  background: var(--sh-input);
-  color: var(--sh-text);
-
-  border: 1px solid var(--sh-border);
-  border-radius: 6px;
-
+  min-height: 44px;
   font-size: 12px;
 }
 
 .savnet-side .sh-nbko-note {
   display: block;
 
-  width: calc(100% - 25px);
+  width: calc(100% - 23px);
 
-  margin: 6px 0 0 25px;
-  padding: 7px 9px;
+  margin: 5px 0 0 23px;
+  padding: 6px 8px;
 
-  min-height: 32px;
+  min-height: 30px;
 
   font-size: 12px;
   line-height: 1.4;
@@ -934,33 +1001,31 @@ html body.savnet-side .app-shell {
    RAPPORTPANEL
    ============================================================ */
 
-html body.savnet-side .sh-report-panel {
+.savnet-side .sh-report-panel {
   position: sticky;
-  top: 84px;
+  top: 72px;
 
   grid-column: 3;
 
   display: flex;
   flex-direction: column;
 
-  gap: 10px;
+  gap: 8px;
 
   width: 100%;
   min-width: 0;
 
-  height: calc(100vh - 96px);
-  height: calc(100dvh - 96px);
-  min-height: 450px;
+  height: calc(100vh - 84px);
+  height: calc(100dvh - 84px);
+  min-height: 460px;
 
-  padding: 13px 14px;
+  padding: 12px;
   margin: 0;
 
   background: var(--sh-surface);
 
   border: 1px solid var(--sh-border-light);
   border-radius: var(--sh-radius);
-
-  box-shadow: 0 1px 3px rgba(16, 24, 40, .035);
 
   overflow: hidden;
 }
@@ -974,7 +1039,7 @@ html body.savnet-side .sh-report-panel {
 
   color: var(--sh-text);
 
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 750;
   line-height: 1.3;
 }
@@ -988,7 +1053,38 @@ html body.savnet-side .sh-report-panel {
   line-height: 1.4;
 }
 
-/* GENERERT RAPPORTTEKST */
+/* ============================================================
+   AMIS – DOKUMENTASJON
+   ============================================================ */
+
+.savnet-side .sar-reminder {
+  flex: none;
+
+  padding: 8px 9px;
+
+  background: var(--sh-bg);
+  color: var(--sh-text);
+
+  border-left: 3px solid var(--sh-blue);
+  border-radius: 4px;
+
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.savnet-side .sar-reminder strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+
+.savnet-side .sar-reminder p {
+  margin: 0;
+}
+
+/* ============================================================
+   GENERERT RAPPORTTEKST
+   ============================================================ */
 
 .savnet-side .sh-report-panel #reportOutput {
   display: block;
@@ -1000,29 +1096,25 @@ html body.savnet-side .sh-report-panel {
   min-height: 100px;
 
   margin: 0;
-  padding: 11px;
+  padding: 10px;
 
   resize: none;
   overflow-y: auto;
 
-  background: var(--sh-bg) !important;
-  color: var(--sh-text) !important;
+  background: var(--sh-bg);
+  color: var(--sh-text);
 
-  -webkit-text-fill-color:
-    var(--sh-text) !important;
+  -webkit-text-fill-color: var(--sh-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 6px;
+  border-radius: 5px;
 
-  font-family:
-    Consolas,
-    Menlo,
-    monospace !important;
+  font-family: Consolas, Menlo, monospace;
 
-  font-size: 12px !important;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
 
-  opacity: 1 !important;
+  opacity: 1;
 }
 
 /* ============================================================
@@ -1031,12 +1123,10 @@ html body.savnet-side .sh-report-panel {
 
 .savnet-side .sh-report-actions {
   display: grid;
-
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 
   flex: none;
-  gap: 7px;
+  gap: 6px;
 }
 
 .savnet-side .sh-report-actions button,
@@ -1049,12 +1139,12 @@ html body.savnet-side .sh-report-panel {
 
   width: 100%;
   min-width: 0;
-  min-height: 36px;
+  min-height: 34px;
 
-  padding: 8px 9px;
+  padding: 7px 8px;
 
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 5px;
 
   text-align: center;
   text-decoration: none;
@@ -1062,23 +1152,20 @@ html body.savnet-side .sh-report-panel {
   font-size: 12px;
   font-weight: 700;
 
-  transition:
-    filter .12s ease,
+  transition: filter .12s ease,
     background .12s ease;
 }
-
-/* Kopieringsknappen dekker hele bredden */
 
 .savnet-side .sh-copy {
   grid-column: 1 / -1;
 
-  background: #16834e;
-  color: #ffffff;
+  background: #35c16a;
+  color: #102217;
 }
 
 .savnet-side .sh-print {
-  background: #e2e8f0;
-  color: #17212b;
+  background: #d1d5db;
+  color: #202b39;
 }
 
 .savnet-side .sh-reset {
@@ -1087,28 +1174,25 @@ html body.savnet-side .sh-report-panel {
 }
 
 .savnet-side .sh-procedure {
-  background: #dceffa;
-  color: #174f6c;
+  background: #526a84;
+  color: #ffffff;
 }
 
 .savnet-side .sh-feedback {
-  background: #202b3b;
+  background: #4b5563;
   color: #ffffff;
 }
 
 .savnet-side .sh-report-actions :is(button, a):hover {
-  filter: brightness(.94);
+  filter: brightness(.93);
 }
 
-/* Kopieringsbekreftelse */
-
 .savnet-side .sh-copy.is-copied {
-  background: #0c5431;
-  border-color: #64d89a;
+  background: #14532d;
+  border-color: #35c16a;
   color: #ffffff;
 
-  box-shadow:
-    0 0 0 2px rgba(22, 131, 78, .2);
+  box-shadow: 0 0 0 2px rgba(53,193,106,.2);
 }
 
 .savnet-side .sh-copy.is-error {
@@ -1117,76 +1201,49 @@ html body.savnet-side .sh-report-panel {
   color: #ffffff;
 }
 
-/* ============================================================
-   KVELDSMODUS – KNAPPER
-   ============================================================ */
-
-html[data-theme="dark"]
-body.savnet-side .sh-print {
-  background: #34465b;
-  color: #e6edf5;
+html[data-theme="dark"] body.savnet-side .sh-print {
+  background: #62666d;
+  color: #ffffff;
 }
 
-html[data-theme="dark"]
-body.savnet-side .sh-procedure {
-  background: #243f55;
-  color: #d8efff;
+html[data-theme="dark"] body.savnet-side .sh-feedback {
+  background: #4b5058;
+  color: #ffffff;
 }
 
-html[data-theme="dark"]
-body.savnet-side .sh-feedback {
-  background: #26364a;
-  color: #e6edf5;
-}
-
-html[data-theme="dark"]
-body.savnet-side .sh-role img {
+html[data-theme="dark"] body.savnet-side .sh-role img {
   filter: brightness(1.2);
 }
 
 /* ============================================================
-   RESPONSIVT – MINDRE SKJERMER
+   RESPONSIVT OPPSETT
    ============================================================ */
 
 @media (max-width: 1300px) {
 
-  html body.savnet-side .app-shell {
-    gap: 9px;
-    padding: 9px;
+  .savnet-side .app-shell {
+    gap: 8px;
+    padding: 0 8px 8px;
   }
 
   .savnet-side #missingHelicopterForm,
   .savnet-side .sh-column {
-    gap: 9px;
+    gap: 8px;
   }
 
   .savnet-side .sh-section,
   .savnet-side details.sh-phase {
-    padding: 11px 12px;
+    padding: 10px;
   }
 
   .savnet-side .sh-chips {
-    grid-template-columns:
-      repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-
-  .savnet-side .sh-report-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .savnet-side .sh-copy {
-    grid-column: auto;
-  }
-
 }
-
-/* ============================================================
-   NETTBRETT
-   ============================================================ */
 
 @media (max-width: 1050px) {
 
-  html body.savnet-side .app-shell {
+  .savnet-side .app-shell {
     grid-template-columns:
       minmax(0, 1fr)
       minmax(0, 1.35fr);
@@ -1200,59 +1257,28 @@ body.savnet-side .sh-role img {
       minmax(0, 1.35fr);
   }
 
-  html body.savnet-side .sh-report-panel {
+  .savnet-side .sh-report-panel {
     grid-column: 1 / -1;
-
     position: static;
 
     height: 650px;
     min-height: 450px;
   }
-
-  .savnet-side .sh-report-actions {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-  }
-
-  .savnet-side .sh-copy {
-    grid-column: 1 / -1;
-  }
-
 }
-
-/* ============================================================
-   MOBIL
-   ============================================================ */
 
 @media (max-width: 700px) {
 
-  .savnet-side .opsix-header {
+  .savnet-side .sar-header {
     position: static;
-    min-height: 66px;
-    padding: 10px 12px;
+    min-height: 55px;
+    padding: 6px 10px;
   }
 
-  .savnet-side .opsix-header-content {
-    gap: 10px;
+  .savnet-side .sar-header h1 {
+    font-size: 21px;
   }
 
-  .savnet-side .opsix-brand {
-    font-size: 23px;
-  }
-
-  .savnet-side .header-title h1 {
-    font-size: 17px;
-  }
-
-  .savnet-side .app-eyebrow {
-    display: none;
-  }
-
-  .savnet-side .theme-toggle-text {
-    display: none;
-  }
-
-  html body.savnet-side .app-shell {
+  .savnet-side .app-shell {
     grid-template-columns: 1fr;
   }
 
@@ -1261,16 +1287,14 @@ body.savnet-side .sh-role img {
     grid-template-columns: 1fr;
   }
 
-  html body.savnet-side .sh-report-panel {
+  .savnet-side .sh-report-panel {
     grid-column: 1;
     height: 650px;
   }
 
   .savnet-side .sh-chips {
-    grid-template-columns:
-      repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
-
 }
 
 @media (max-width: 380px) {
@@ -1280,19 +1304,9 @@ body.savnet-side .sh-role img {
   }
 
   .savnet-side .sh-chips {
-    grid-template-columns:
-      repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-
-  .savnet-side .opsix-header-divider {
-    display: none;
-  }
-
 }
-
-/* ============================================================
-   REDUSERT BEVEGELSE
-   ============================================================ */
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -1302,5 +1316,4 @@ body.savnet-side .sh-role img {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-
 }
