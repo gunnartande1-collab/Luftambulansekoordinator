@@ -220,13 +220,131 @@ export class SarSession extends DurableObject {
     }
   }
 
-  webSocketMessage(socket, message) {
 
-    // Skjemadata mottas ikke i denne testversjonen.
-    if (message === "ping") {
-      socket.send("pong");
+async webSocketMessage(socket, message) {
+
+  if (message === "ping") {
+    socket.send("pong");
+    return;
+  }
+
+  const session = await this.ctx.storage.get("session");
+
+  const role = socket.deserializeAttachment()?.role;
+
+  if (
+    !session ||
+    Date.now() >= session.expiresAt ||
+    !["LA1", "LA2"].includes(role)
+  ) {
+    socket.close(1008, "Ugyldig sesjon");
+    return;
+  }
+
+  if (
+    typeof message !== "string" ||
+    message.length > 32768
+  ) {
+    socket.close(1009, "Ugyldig melding");
+    return;
+  }
+
+  let data;
+
+  try {
+    data = JSON.parse(message);
+  } catch {
+    return;
+  }
+
+  if (!data || typeof data !== "object") return;
+
+  if (data.type === "get-state") {
+
+    const fields =
+      await this.ctx.storage.get("fields") || {};
+
+    socket.send(JSON.stringify({
+      type: "snapshot",
+      fields
+    }));
+
+    return;
+  }
+
+  if (data.type !== "field-update") return;
+
+  const key = data.key;
+  const value = data.value;
+
+  if (
+    typeof key !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,100}$/.test(key) ||
+    ["__proto__", "constructor", "prototype"].includes(key) ||
+    typeof value !== "string" ||
+    value.length > 12000
+  ) {
+    socket.send(JSON.stringify({
+      type: "error",
+      message: "Ugyldig feltendring."
+    }));
+    return;
+  }
+
+  const update = await this.ctx.storage.transaction(
+    async txn => {
+
+      const fields = await txn.get("fields") || {};
+
+      if (
+        !Object.hasOwn(fields, key) &&
+        Object.keys(fields).length >= 300
+      ) {
+        return null;
+      }
+
+      const revision =
+        (await txn.get("revision") || 0) + 1;
+
+      const entry = {
+        value,
+        role,
+        revision,
+        updatedAt: Date.now()
+      };
+
+      fields[key] = entry;
+
+      await txn.put("fields", fields);
+      await txn.put("revision", revision);
+
+      return entry;
+    }
+  );
+
+  if (!update) {
+    socket.send(JSON.stringify({
+      type: "error",
+      message: "Maksimalt antall felter nådd."
+    }));
+    return;
+  }
+
+  const outgoing = JSON.stringify({
+    type: "field-update",
+    key,
+    ...update
+  });
+
+  for (const client of this.ctx.getWebSockets()) {
+    if (client.readyState === 1) {
+      try {
+        client.send(outgoing);
+      } catch {}
     }
   }
+}
+
 
   webSocketClose(socket, code, reason) {
     try {
@@ -277,7 +395,7 @@ export default {
 
       return json({
         service: "OPSIX Savnet helikopter",
-        version: "3.1.0",
+        version: "3.2.0",
         worker: "connected",
         ...(await stub.health())
       });
