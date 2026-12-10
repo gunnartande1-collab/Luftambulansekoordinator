@@ -691,6 +691,12 @@ requestSnapshot();
    ORDINÆRE SKJEMAFELTER
    ============================================================ */
 
+
+/* ============================================================
+   SANNTIDSSYNKRONISERING 3.3.0
+   LØPENDE ENDRINGER OG REDIGERINGSSTATUS
+   ============================================================ */
+
 const SYNC_FIELDS = new Set([
   "healthTg",
   "BAPS",
@@ -709,9 +715,20 @@ const SYNC_FIELDS = new Set([
 ]);
 
 const fieldRevisions = new Map();
+const fieldTimers = new Map();
+const remoteEditors = new Map();
+const lastSentValues = new Map();
 
 let applyingRemoteUpdate = false;
 let snapshotReceived = false;
+let activeEditingField = null;
+
+const SYNC_DELAY = 300;
+const EDITING_TIMEOUT = 15000;
+
+/* ============================================================
+   SEND MELDING
+   ============================================================ */
 
 function sendSyncMessage(data) {
 
@@ -725,22 +742,195 @@ function sendSyncMessage(data) {
     return false;
   }
 
-  socket.send(JSON.stringify(data));
+  try {
 
-  return true;
+    socket.send(JSON.stringify(data));
+
+    return true;
+
+  } catch {
+
+    return false;
+  }
 }
+
+/* ============================================================
+   REDIGERINGSSTATUS
+   ============================================================ */
+
+function refreshFieldAppearance(key) {
+
+  const field = document.getElementById(key);
+
+  if (!field) return;
+
+  const editor = remoteEditors.get(key);
+
+  const remotelyEdited =
+    collaboration.mode === "shared" &&
+    Boolean(editor);
+
+  field.classList.toggle(
+    "sar-remote-editing",
+    remotelyEdited
+  );
+
+  field.classList.toggle(
+    "sar-local-editing",
+    collaboration.mode === "shared" &&
+    activeEditingField === key &&
+    !remotelyEdited
+  );
+
+  field.readOnly =
+    collaboration.mode === "shared" &&
+    (
+      !snapshotReceived ||
+      !collaboration.connected ||
+      remotelyEdited
+    );
+
+  const indicatorId =
+    "sar-editor-" + key;
+
+  let indicator =
+    document.getElementById(indicatorId);
+
+  if (remotelyEdited) {
+
+    if (!indicator) {
+
+      indicator = document.createElement("span");
+
+      indicator.id = indicatorId;
+
+      indicator.className =
+        "sar-editor-indicator";
+
+      field.after(indicator);
+    }
+
+    indicator.textContent =
+      editor.role + " redigerer";
+
+  } else {
+
+    indicator?.remove();
+  }
+}
+
+function clearRemoteEditor(key) {
+
+  const editor = remoteEditors.get(key);
+
+  if (editor) {
+
+    clearTimeout(editor.timeout);
+
+    remoteEditors.delete(key);
+  }
+
+  refreshFieldAppearance(key);
+}
+
+function clearEditingState() {
+
+  for (const timer of fieldTimers.values()) {
+
+    clearTimeout(timer);
+  }
+
+  fieldTimers.clear();
+
+  for (const editor of remoteEditors.values()) {
+
+    clearTimeout(editor.timeout);
+  }
+
+  remoteEditors.clear();
+
+  lastSentValues.clear();
+
+  activeEditingField = null;
+
+  for (const key of SYNC_FIELDS) {
+
+    refreshFieldAppearance(key);
+  }
+}
+
+function receiveEditingStatus(message) {
+
+  if (
+    !SYNC_FIELDS.has(message.key) ||
+    !["LA1", "LA2"].includes(message.role) ||
+    message.role === collaboration.role
+  ) {
+    return;
+  }
+
+  clearRemoteEditor(message.key);
+
+  if (message.active !== true) return;
+
+  // Ikke avbryt et felt brukeren allerede
+  // har begynt å redigere.
+
+  if (activeEditingField === message.key) {
+    return;
+  }
+
+  const timeout = setTimeout(() => {
+
+    clearRemoteEditor(message.key);
+
+  }, EDITING_TIMEOUT);
+
+  remoteEditors.set(message.key, {
+    role: message.role,
+    timeout
+  });
+
+  refreshFieldAppearance(message.key);
+}
+
+/* ============================================================
+   TILGANG TIL FELT
+   ============================================================ */
 
 function setSyncFieldsEnabled(enabled) {
 
-  for (const id of SYNC_FIELDS) {
+  if (!enabled) {
 
-    const field = document.getElementById(id);
+    clearEditingState();
+  }
 
-    if (field) {
-      field.readOnly = !enabled;
+  for (const key of SYNC_FIELDS) {
+
+    const field = document.getElementById(key);
+
+    if (!field) continue;
+
+    if (collaboration.mode === "local") {
+
+      field.readOnly = false;
+
+      field.classList.remove(
+        "sar-remote-editing",
+        "sar-local-editing"
+      );
+
+    } else {
+
+      field.readOnly =
+        !enabled || remoteEditors.has(key);
     }
   }
 }
+
+/* ============================================================
+   HENT EKSISTERENDE AKSJONSSTATUS
+   ============================================================ */
 
 function requestSnapshot() {
 
@@ -754,6 +944,10 @@ function requestSnapshot() {
     type: "get-state"
   });
 }
+
+/* ============================================================
+   MOTTA FELTENDRINGER
+   ============================================================ */
 
 function applyRemoteField(key, entry) {
 
@@ -778,6 +972,25 @@ function applyRemoteField(key, entry) {
 
   fieldRevisions.set(key, revision);
 
+  // Unngå at eldre bekreftelser fra serveren
+  // overskriver teksten vi fortsatt skriver.
+
+  if (
+    entry.role === collaboration.role &&
+    activeEditingField === key
+  ) {
+    return;
+  }
+
+  if (
+    activeEditingField === key &&
+    entry.role !== collaboration.role
+  ) {
+    return;
+  }
+
+  lastSentValues.set(key, entry.value);
+
   if (field.value === entry.value) return;
 
   applyingRemoteUpdate = true;
@@ -797,6 +1010,10 @@ function applyRemoteField(key, entry) {
     applyingRemoteUpdate = false;
   }
 }
+
+/* ============================================================
+   BEHANDLE SERVERMELDINGER
+   ============================================================ */
 
 function handleSyncMessage(message) {
 
@@ -838,6 +1055,29 @@ function handleSyncMessage(message) {
     return;
   }
 
+  if (message.type === "editing") {
+
+    receiveEditingStatus(message);
+
+    return;
+  }
+
+  if (message.type === "presence") {
+
+    for (const [key, editor] of remoteEditors) {
+
+      if (
+        message.participants?.[editor.role]
+        !== true
+      ) {
+
+        clearRemoteEditor(key);
+      }
+    }
+
+    return;
+  }
+
   if (message.type === "error") {
 
     window.alert(
@@ -847,40 +1087,169 @@ function handleSyncMessage(message) {
   }
 }
 
-function sendFieldUpdate(event) {
+/* ============================================================
+   KONTROLLER OM FELT KAN REDIGERES
+   ============================================================ */
 
-  if (
-    applyingRemoteUpdate ||
-    collaboration.mode !== "shared" ||
-    !snapshotReceived
-  ) {
-    return;
-  }
+function canEditField(field) {
 
-  const field = event.target;
+  return Boolean(
+    field &&
+    SYNC_FIELDS.has(field.id) &&
+    !applyingRemoteUpdate &&
+    collaboration.mode === "shared" &&
+    collaboration.connected &&
+    snapshotReceived &&
+    !remoteEditors.has(field.id)
+  );
+}
 
-  if (!field || !SYNC_FIELDS.has(field.id)) {
+/* ============================================================
+   SEND FELTVERDI
+   ============================================================ */
+
+function sendFieldValue(field) {
+
+  if (!canEditField(field)) return;
+
+  const key = field.id;
+
+  const value = field.value;
+
+  if (lastSentValues.get(key) === value) {
     return;
   }
 
   const sent = sendSyncMessage({
     type: "field-update",
-    key: field.id,
-    value: field.value
+    key,
+    value
   });
 
-  if (!sent) {
+  if (sent) {
+
+    lastSentValues.set(key, value);
+
+  } else {
+
+    snapshotReceived = false;
 
     setSyncFieldsEnabled(false);
 
     const status = $("#sarConnectionStatus");
 
     if (status) {
+
       status.textContent =
         "Frakoblet – endring ikke sendt";
     }
   }
 }
+
+/* ============================================================
+   START REDIGERING
+   ============================================================ */
+
+function startFieldEditing(event) {
+
+  const field = event.target;
+
+  if (!canEditField(field)) return;
+
+  activeEditingField = field.id;
+
+  sendSyncMessage({
+    type: "editing",
+    key: field.id,
+    active: true
+  });
+
+  refreshFieldAppearance(field.id);
+}
+
+/* ============================================================
+   LØPENDE SYNKRONISERING
+   ============================================================ */
+
+function queueFieldUpdate(event) {
+
+  const field = event.target;
+
+  if (!canEditField(field)) return;
+
+  const key = field.id;
+
+  if (fieldTimers.has(key)) {
+
+    clearTimeout(fieldTimers.get(key));
+  }
+
+  activeEditingField = key;
+
+  sendSyncMessage({
+    type: "editing",
+    key,
+    active: true
+  });
+
+  refreshFieldAppearance(key);
+
+  const timer = setTimeout(() => {
+
+    fieldTimers.delete(key);
+
+    sendFieldValue(field);
+
+  }, SYNC_DELAY);
+
+  fieldTimers.set(key, timer);
+}
+
+/* ============================================================
+   AVSLUTT REDIGERING
+   ============================================================ */
+
+function finishFieldEditing(event) {
+
+  const field = event.target;
+
+  if (
+    !field ||
+    !SYNC_FIELDS.has(field.id) ||
+    applyingRemoteUpdate ||
+    collaboration.mode !== "shared"
+  ) {
+    return;
+  }
+
+  const key = field.id;
+
+  if (fieldTimers.has(key)) {
+
+    clearTimeout(fieldTimers.get(key));
+
+    fieldTimers.delete(key);
+  }
+
+  sendFieldValue(field);
+
+  if (activeEditingField === key) {
+
+    activeEditingField = null;
+
+    sendSyncMessage({
+      type: "editing",
+      key,
+      active: false
+    });
+  }
+
+  refreshFieldAppearance(key);
+}
+
+/* ============================================================
+   REGISTRER HENDELSER
+   ============================================================ */
 
 function setupSynchronization() {
 
@@ -889,14 +1258,49 @@ function setupSynchronization() {
   if (!form) return;
 
   form.addEventListener(
+    "focusin",
+    startFieldEditing
+  );
+
+  form.addEventListener(
+    "input",
+    queueFieldUpdate
+  );
+
+  form.addEventListener(
     "change",
-    sendFieldUpdate
+    event => {
+
+      sendFieldValue(event.target);
+    }
   );
 
   form.addEventListener(
     "focusout",
-    sendFieldUpdate
+    finishFieldEditing
   );
+
+  // Oppretthold redigeringsstatus selv om
+  // brukeren tar en pause i skrivingen.
+
+  setInterval(() => {
+
+    if (
+      collaboration.mode !== "shared" ||
+      !collaboration.connected ||
+      !snapshotReceived ||
+      !activeEditingField
+    ) {
+      return;
+    }
+
+    sendSyncMessage({
+      type: "editing",
+      key: activeEditingField,
+      active: true
+    });
+
+  }, 5000);
 }
 
   /* ============================================================
