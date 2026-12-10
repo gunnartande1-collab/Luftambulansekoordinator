@@ -11,3 +11,4 @@ class_name = "SarSession"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SarSession"]
+# OPSIX SAR - deployment test
