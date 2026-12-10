@@ -950,9 +950,38 @@
   /* ==========================================================
      12. KOLLAPS AV SJEKKPUNKTER
      ========================================================== */
+function canCollapseItem(id) {
+  if (id === "k6") {
+    return false;
+  }
 
+  if (!state.checked[id]) {
+    return false;
+  }
+
+  if (id === "k5") {
+    return state.answers.atcc === "Nei";
+  }
+
+  if (id === "h1") {
+    return (
+      state.answers.elt === "Nei" &&
+      state.answers.tracking === "Nei"
+    );
+  }
+
+  return true;
+}
   function setCollapsed(row, collapsed) {
     if (!row) return;
+
+     if (
+  collapsed &&
+  ["k5", "k6", "h1"].includes(row.dataset.row) &&
+  !canCollapseItem(row.dataset.row)
+) {
+  return;
+}
 
     const button = $(".sar-collapse", row);
     const content = $(".sar-collapsible-content", row);
@@ -981,8 +1010,9 @@
       : "Skjul underpunkter";
   }
 
-  function addCollapseControl(row, main, item) {
-    if (!COLLAPSIBLE_ITEMS.has(item.id)) return;
+function addCollapseControl(row, main, item) {
+  if (!COLLAPSIBLE_ITEMS.has(item.id)) return;
+  if (item.id === "k6") return;
 
     const content = make(
       "div",
@@ -1748,13 +1778,18 @@
           felter i skjemaet oppdateres.
         */
 
-        if (
-          COLLAPSIBLE_ITEMS.has(item.id) &&
-          wasChecked !== checked
-        ) {
-          setCollapsed(row, checked);
-        }
+    if (COLLAPSIBLE_ITEMS.has(item.id)) {
+  const ready = canCollapseItem(item.id);
 
+  const wasReady =
+    row.dataset.collapseReady === "true";
+
+  if (ready !== wasReady) {
+    setCollapsed(row, ready);
+  }
+
+  row.dataset.collapseReady = String(ready);
+}
         /* UNDERPUNKTER */
 
         $$("[data-sub]", row).forEach(sub => {
