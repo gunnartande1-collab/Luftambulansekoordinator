@@ -1,16 +1,1307 @@
 
 /* ============================================================
-   OPSIX – SAMARBEID 3.0.0
+   OPSIX – SAVNET HELIKOPTER
+   KOMPLETT CSS – VERSJON 3.0.1
    ============================================================ */
 
-/* STARTSKJERM */
+/* ============================================================
+   1. FARGEPALETT – LYS MODUS
+   ============================================================ */
+
+body.savnet-side {
+  --sh-bg: #dfe5eb;
+  --sh-surface: #eaf0f4;
+  --sh-text: #202b39;
+  --sh-muted: #536172;
+  --sh-border: #bdc9d4;
+  --sh-border-light: #c5d0da;
+  --sh-blue: #526a84;
+  --sh-blue-light: #d5e0ea;
+  --sh-input: #ffffff;
+  --sh-input-text: #202b39;
+  --sh-placeholder: #667085;
+  --sh-green: #16834e;
+  --sh-red: #ef4444;
+  --sh-radius: 8px;
+
+  margin: 0;
+  min-height: 100vh;
+
+  background: var(--sh-bg);
+  color: var(--sh-text);
+
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+
+  font-size: 13px;
+  line-height: 1.45;
+
+  color-scheme: light;
+}
+
+/* ============================================================
+   2. FARGEPALETT – MØRK MODUS
+   ============================================================ */
+
+html[data-theme="dark"] body.savnet-side {
+  --sh-bg: #2f3136;
+  --sh-surface: #3a3d43;
+  --sh-text: #f1f1f1;
+  --sh-muted: #cfcfcf;
+  --sh-border: #62666d;
+  --sh-border-light: #50545b;
+  --sh-blue: #8fb0ff;
+  --sh-blue-light: #454f65;
+  --sh-input: #e2e2e2;
+  --sh-input-text: #111111;
+  --sh-placeholder: #666666;
+  --sh-green: #35c16a;
+  --sh-red: #ef4444;
+
+  color-scheme: dark;
+}
+
+/* ============================================================
+   3. GRUNNREGLER
+   ============================================================ */
+
+.savnet-side *,
+.savnet-side *::before,
+.savnet-side *::after {
+  box-sizing: border-box;
+}
+
+.savnet-side [hidden] {
+  display: none !important;
+}
+
+.savnet-side button,
+.savnet-side input,
+.savnet-side textarea,
+.savnet-side select {
+  font-family: inherit;
+}
+
+.savnet-side button {
+  cursor: pointer;
+}
+
+.savnet-side button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.savnet-side :is(
+  input,
+  textarea,
+  select,
+  button,
+  summary,
+  a
+):focus-visible {
+  outline: 2px solid var(--sh-blue);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   4. TOPPFELT
+   ============================================================ */
+
+.savnet-side .sar-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
+  display: grid;
+
+  grid-template-columns:
+    44px minmax(0, 1fr) 44px;
+
+  align-items: center;
+
+  width: 100%;
+  min-height: 58px;
+
+  padding: 8px 16px;
+
+  background: var(--sh-bg);
+  color: var(--sh-text);
+}
+
+.savnet-side .sar-header h1 {
+  grid-column: 2;
+
+  margin: 0;
+
+  color: var(--sh-text);
+
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* ============================================================
+   5. INNSTILLINGER
+   ============================================================ */
+
+.savnet-side .sar-settings {
+  position: relative;
+  grid-column: 3;
+  justify-self: end;
+}
+
+.savnet-side .sar-settings > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 38px;
+  height: 38px;
+
+  padding: 7px;
+
+  background: transparent;
+  color: var(--sh-text);
+
+  border: 1px solid transparent;
+  border-radius: 6px;
+
+  list-style: none;
+  cursor: pointer;
+}
+
+.savnet-side .sar-settings > summary:hover {
+  background: var(--sh-surface);
+  border-color: var(--sh-border);
+}
+
+.savnet-side .sar-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.savnet-side .sar-settings > summary::marker {
+  content: "";
+}
+
+.savnet-side .sar-settings-panel {
+  position: absolute;
+
+  top: calc(100% + 8px);
+  right: 0;
+
+  z-index: 150;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 220px;
+
+  gap: 8px;
+  padding: 16px;
+
+  background: var(--sh-surface);
+  color: var(--sh-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 8px;
+
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+.savnet-side .sar-settings-panel h2 {
+  margin: 0 0 5px;
+
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.savnet-side .sar-settings-panel label {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.savnet-side .sar-settings-panel select {
+  width: 100%;
+  min-height: 34px;
+
+  padding: 6px 8px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 13px;
+
+  color-scheme: light;
+}
+
+.savnet-side .sar-version {
+  margin: 7px 0 0;
+
+  color: var(--sh-muted);
+
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ============================================================
+   6. HOVEDOPPSETT – TRE KOLONNER
+   ============================================================ */
+
+html body.savnet-side .app-shell {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 29fr)
+    minmax(0, 41fr)
+    minmax(0, 30fr);
+
+  align-items: start;
+
+  width: 100%;
+  max-width: none;
+
+  gap: 12px;
+  padding: 12px;
+  margin: 0;
+
+  background: var(--sh-bg);
+}
+
+.savnet-side #missingHelicopterForm {
+  display: grid;
+
+  grid-column: 1 / 3;
+
+  grid-template-columns:
+    minmax(0, 29fr)
+    minmax(0, 41fr);
+
+  align-items: start;
+
+  gap: 12px;
+
+  width: 100%;
+  min-width: 0;
+
+  margin: 0;
+  padding: 0;
+}
+
+.savnet-side .sh-column {
+  display: flex;
+  flex-direction: column;
+
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ============================================================
+   7. SEKSJONER
+   ============================================================ */
+
+.savnet-side .sh-section {
+  width: 100%;
+  min-width: 0;
+
+  margin: 0;
+  padding: 13px 14px;
+
+  background: var(--sh-surface);
+
+  border: 1px solid var(--sh-border-light);
+  border-radius: var(--sh-radius);
+}
+
+.savnet-side .sh-section h2 {
+  margin: 0 0 12px;
+  padding: 0;
+
+  color: var(--sh-text);
+
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+}
+
+/* ============================================================
+   8. SKJEMAFELTER
+   ============================================================ */
+
+.savnet-side .sh-field {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+  min-width: 0;
+}
+
+.savnet-side .sh-field > label,
+.savnet-side .sh-tg-card > label {
+  color: var(--sh-text);
+
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.savnet-side .sh-field input,
+.savnet-side .sh-field textarea,
+.savnet-side .sh-tg-card input,
+.savnet-side .sh-person input,
+.savnet-side .sh-inline-note,
+.savnet-side .sh-closure input,
+.savnet-side .sh-closure textarea,
+.savnet-side .sh-question textarea,
+.savnet-side .sh-atcc-question textarea,
+.savnet-side .sh-sar-description textarea,
+.savnet-side .sh-nbko-note {
+  display: block;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+
+  margin: 0;
+  padding: 7px 9px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 13px;
+  line-height: 1.4;
+
+  color-scheme: light;
+
+  transition:
+    border-color .12s ease,
+    box-shadow .12s ease;
+}
+
+.savnet-side input:not([type="checkbox"]):focus,
+.savnet-side textarea:focus {
+  border-color: var(--sh-blue);
+  box-shadow: 0 0 0 2px var(--sh-blue-light);
+}
+
+.savnet-side textarea:not(#reportOutput) {
+  resize: vertical;
+}
+
+.savnet-side input::placeholder,
+.savnet-side textarea::placeholder {
+  color: var(--sh-placeholder);
+  opacity: .85;
+}
+
+.savnet-side .sh-grid-2 {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 8px;
+}
+
+.savnet-side .sh-grid-3 {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  gap: 7px;
+}
+
+.savnet-side .sh-mt {
+  margin-top: 9px;
+}
+
+/* ============================================================
+   9. TALEGRUPPER
+   ============================================================ */
+
+.savnet-side .sh-tg-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 9px;
+  align-items: start;
+}
+
+.savnet-side .sh-tg-card {
+  min-width: 0;
+
+  padding: 0;
+  margin: 0;
+
+  background: transparent;
+  border: none;
+}
+
+.savnet-side .sh-tg-card label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.savnet-side #otherTgContainer {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+}
+
+/* ============================================================
+   10. POB
+   ============================================================ */
+
+.savnet-side .sh-chips {
+  display: grid;
+
+  grid-template-columns:
+    repeat(10, minmax(0, 1fr));
+
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+
+.savnet-side .sh-chips button {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+
+  padding: 0;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.savnet-side .sh-chips button:hover {
+  border-color: var(--sh-blue);
+}
+
+.savnet-side .sh-chips button.active {
+  background: #526a84;
+  color: #ffffff;
+
+  border-color: var(--sh-blue);
+}
+
+.savnet-side #pobStatus {
+  min-height: 15px;
+
+  margin: 0 0 8px;
+
+  color: var(--sh-muted);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.savnet-side #pobStatus.is-warning,
+.savnet-side #pobStatus.warning {
+  color: var(--sh-red);
+  font-weight: 650;
+}
+
+/* ============================================================
+   11. CREW MANIFEST OG PAX
+   ============================================================ */
+
+.savnet-side .sh-crew-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.savnet-side .sh-person {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.1fr)
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.savnet-side .sh-role {
+  display: flex;
+  align-items: center;
+
+  grid-column: 1 / -1;
+
+  gap: 6px;
+  min-width: 0;
+
+  color: var(--sh-text);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.savnet-side .sh-role img {
+  width: 20px;
+  height: 20px;
+
+  object-fit: contain;
+  flex: none;
+}
+
+.savnet-side #traineeContainer {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+html[data-theme="dark"]
+body.savnet-side .sh-role img {
+  filter: brightness(1.2);
+}
+
+/* ============================================================
+   12. UTLØSENDE KRITERIUM
+   ============================================================ */
+
+.savnet-side .sh-criteria {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+}
+
+.savnet-side .sh-criteria button {
+  display: block;
+
+  width: 100%;
+  padding: 8px 10px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+
+  text-align: left;
+}
+
+.savnet-side .sh-criteria button:hover {
+  border-color: var(--sh-blue);
+}
+
+.savnet-side .sh-criteria button.active {
+  background: #526a84;
+  color: #ffffff;
+
+  border-color: var(--sh-blue);
+
+  font-weight: 700;
+}
+
+/* ============================================================
+   13. SJEKKLISTER
+   ============================================================ */
+
+.savnet-side details.sh-phase {
+  display: block;
+
+  padding: 13px 14px;
+
+  background: var(--sh-surface);
+}
+
+.savnet-side .sh-phase > summary.sh-phase-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  color: var(--sh-text);
+
+  list-style: none;
+
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+
+  cursor: pointer;
+}
+
+.savnet-side .sh-phase > summary::-webkit-details-marker {
+  display: none;
+}
+
+.savnet-side .sh-phase > summary::marker {
+  content: "";
+}
+
+.savnet-side .sh-chevron {
+  width: 8px;
+  height: 8px;
+
+  flex: 0 0 8px;
+
+  border-right: 2px solid var(--sh-muted);
+  border-bottom: 2px solid var(--sh-muted);
+
+  transform: rotate(45deg);
+
+  transition: transform .15s ease;
+}
+
+.savnet-side .sh-phase[open] .sh-chevron {
+  transform: rotate(225deg);
+}
+
+.savnet-side .sh-phase-body {
+  padding: 8px 0 0;
+}
+
+/* ============================================================
+   14. SJEKKPUNKTER
+   ============================================================ */
+
+.savnet-side .sh-check-row {
+  padding: 8px 0;
+
+  background: transparent;
+
+  border-bottom: 1px solid var(--sh-border-light);
+}
+
+.savnet-side .sh-check-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.savnet-side .sh-check-main {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 8px;
+  min-width: 0;
+}
+
+.savnet-side .sh-check-label {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 8px;
+
+  flex: 1 1 auto;
+  min-width: 0;
+
+  color: var(--sh-text);
+
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+
+  cursor: pointer;
+}
+
+.savnet-side .sh-check-row.is-done
+> .sh-check-main
+> .sh-check-label {
+  color: var(--sh-green);
+}
+
+/* ============================================================
+   15. AVHUKINGSBOKSER
+   ============================================================ */
+
+.savnet-side input[type="checkbox"] {
+  appearance: auto;
+
+  flex: 0 0 17px;
+
+  width: 17px;
+  height: 17px;
+
+  min-width: 17px;
+  min-height: 17px;
+
+  margin: 1px 0 0;
+  padding: 0;
+
+  accent-color: #35c16a;
+
+  cursor: pointer;
+}
+
+/* ============================================================
+   16. KLOKKESLETT
+   ============================================================ */
+
+.savnet-side .sh-time {
+  flex: none;
+
+  padding-top: 1px;
+
+  color: var(--sh-green);
+
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+
+  white-space: nowrap;
+}
+
+/* ============================================================
+   17. KOLLAPS AV UNDERPUNKTER
+   ============================================================ */
+
+.savnet-side .sar-collapse,
+.savnet-side .sar-collapse-button,
+.savnet-side .sh-collapse-button,
+.savnet-side .sh-collapse-toggle {
+  flex: none;
+
+  min-height: 23px;
+
+  padding: 3px 7px;
+
+  background: transparent;
+  color: var(--sh-muted);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 4px;
+
+  font-size: 10px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+.savnet-side .sar-collapse:hover,
+.savnet-side .sar-collapse-button:hover,
+.savnet-side .sh-collapse-button:hover,
+.savnet-side .sh-collapse-toggle:hover {
+  color: var(--sh-text);
+  border-color: var(--sh-blue);
+}
+
+.savnet-side .sh-check-row.is-collapsed
+> :not(.sh-check-main) {
+  display: none !important;
+}
+
+/* ============================================================
+   18. UNDERPUNKTER
+   ============================================================ */
+
+.savnet-side .sh-detail {
+  margin: 5px 0 0 25px;
+  min-width: 0;
+}
+
+.savnet-side .sh-bullet-list {
+  margin: 4px 0;
+  padding-left: 17px;
+
+  list-style: disc;
+
+  color: var(--sh-text);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.savnet-side .sh-bullet-list li {
+  display: list-item;
+  margin: 3px 0;
+}
+
+.savnet-side .sh-sub {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+  padding: 4px 0;
+
+  color: var(--sh-text);
+
+  font-size: 12px;
+  line-height: 1.4;
+
+  cursor: pointer;
+}
+
+.savnet-side .sh-sub > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.savnet-side .sh-inline-note {
+  flex: 1 1 auto;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+
+  padding: 5px 8px;
+
+  font-size: 12px;
+}
+
+.savnet-side .sh-info {
+  color: var(--sh-muted);
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   19. JA / NEI / UAVKLART
+   ============================================================ */
+
+.savnet-side .sh-question {
+  margin: 7px 0 3px 25px;
+  padding: 8px;
+
+  background: var(--sh-bg);
+
+  border: 1px solid var(--sh-border-light);
+  border-radius: 5px;
+}
+
+.savnet-side .sh-question-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 6px;
+  margin: 5px 0;
+}
+
+.savnet-side .sh-question-row > span {
+  color: var(--sh-text);
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.savnet-side .sh-answer-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+
+  gap: 4px;
+}
+
+.savnet-side .sh-answer-buttons button {
+  min-height: 27px;
+
+  padding: 4px 10px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.savnet-side .sh-answer-buttons button:hover {
+  border-color: var(--sh-blue);
+}
+
+.savnet-side .sh-answer-buttons button.active {
+  background: #526a84;
+  color: #ffffff;
+
+  border-color: var(--sh-blue);
+}
+
+/* ============================================================
+   20. ATCC
+   ============================================================ */
+
+.savnet-side .sh-atcc-question {
+  margin: 6px 0 3px 25px;
+  padding: 0;
+
+  background: transparent;
+  border: none;
+}
+
+.savnet-side .sh-atcc-question .sh-question-row {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.savnet-side .sh-atcc-question .sh-question-row > span {
+  color: var(--sh-muted);
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.savnet-side .sh-atcc-question textarea {
+  width: 100%;
+  min-height: 48px;
+}
+
+/* ============================================================
+   21. ANDRE RESSURSER
+   ============================================================ */
+
+.savnet-side .sh-other-resource {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+}
+
+.savnet-side .sh-other-resource .sh-resource-input {
+  flex: 1 1 auto;
+
+  width: 100%;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.savnet-side .sh-other-resource .sh-resource-label {
+  flex: 1 1 auto;
+}
+
+/* ============================================================
+   22. SAR OG NBKO
+   ============================================================ */
+
+.savnet-side .sh-sar-description {
+  margin: 5px 0 8px;
+}
+
+.savnet-side .sh-sar-description textarea {
+  width: 100%;
+  min-height: 48px;
+
+  padding: 7px 9px;
+
+  background: var(--sh-input);
+  color: var(--sh-input-text);
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-size: 12px;
+}
+
+.savnet-side .sh-nbko-note {
+  display: block;
+
+  width: calc(100% - 25px);
+
+  margin: 6px 0 0 25px;
+  padding: 7px 9px;
+
+  min-height: 32px;
+
+  font-size: 12px;
+  line-height: 1.4;
+
+  resize: none !important;
+  overflow: hidden;
+}
+
+/* ============================================================
+   23. AVSLUTNING OG AVVIK
+   ============================================================ */
+
+.savnet-side .sh-closure {
+  margin: 7px 0 0 25px;
+}
+
+.savnet-side .sh-closure label,
+.savnet-side .sh-field-label {
+  display: block;
+
+  margin: 5px 0 4px;
+
+  color: var(--sh-text);
+
+  font-size: 12px;
+  font-weight: 650;
+}
+
+/* ============================================================
+   24. RAPPORTPANEL
+   ============================================================ */
+
+html body.savnet-side .sh-report-panel {
+  position: sticky;
+  top: 70px;
+
+  grid-column: 3;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 10px;
+
+  width: 100%;
+  min-width: 0;
+
+  height: calc(100vh - 82px);
+  height: calc(100dvh - 82px);
+
+  min-height: 450px;
+
+  padding: 13px 14px;
+  margin: 0;
+
+  background: var(--sh-surface);
+
+  border: 1px solid var(--sh-border-light);
+  border-radius: var(--sh-radius);
+
+  overflow: hidden;
+}
+
+.savnet-side .sh-report-header {
+  flex: none;
+}
+
+.savnet-side .sh-report-header h2 {
+  margin: 0 0 3px;
+
+  color: var(--sh-text);
+
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.savnet-side #reportStatus {
+  margin: 0;
+
+  color: var(--sh-muted);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ============================================================
+   25. PÅMINNELSE OM AMIS
+   ============================================================ */
+
+.savnet-side .sar-reminder {
+  flex: none;
+
+  padding: 9px 10px;
+
+  background: var(--sh-bg);
+  color: var(--sh-text);
+
+  border: 1px solid var(--sh-border-light);
+  border-left: 3px solid var(--sh-blue);
+  border-radius: 5px;
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.savnet-side .sar-reminder strong {
+  display: block;
+
+  margin-bottom: 3px;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.savnet-side .sar-reminder p {
+  margin: 0;
+}
+
+/* ============================================================
+   26. RAPPORTTEKST
+   ============================================================ */
+
+.savnet-side .sh-report-panel #reportOutput {
+  display: block;
+
+  flex: 1 1 auto;
+
+  width: 100%;
+  height: auto;
+  min-height: 100px;
+
+  margin: 0;
+  padding: 11px;
+
+  resize: none;
+  overflow-y: auto;
+
+  background: var(--sh-bg) !important;
+  color: var(--sh-text) !important;
+
+  -webkit-text-fill-color:
+    var(--sh-text) !important;
+
+  border: 1px solid var(--sh-border);
+  border-radius: 5px;
+
+  font-family:
+    Consolas,
+    Menlo,
+    monospace !important;
+
+  font-size: 12px !important;
+  line-height: 1.55;
+
+  opacity: 1 !important;
+}
+
+/* ============================================================
+   27. RAPPORTKNAPPER
+   ============================================================ */
+
+.savnet-side .sh-report-actions {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  flex: none;
+
+  gap: 7px;
+}
+
+.savnet-side .sh-report-actions button,
+.savnet-side .sh-report-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+
+  padding: 8px 9px;
+
+  border: 1px solid transparent;
+  border-radius: 5px;
+
+  text-align: center;
+  text-decoration: none;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  transition:
+    filter .12s ease,
+    background .12s ease;
+}
+
+.savnet-side .sh-copy {
+  grid-column: 1 / -1;
+
+  background: #35c16a;
+  color: #10271a;
+}
+
+.savnet-side .sh-print {
+  background: #d5dbe2;
+  color: #202b39;
+}
+
+.savnet-side .sh-reset {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.savnet-side .sh-procedure {
+  background: #526a84;
+  color: #ffffff;
+}
+
+.savnet-side .sh-feedback {
+  background: #555b65;
+  color: #ffffff;
+}
+
+.savnet-side .sh-report-actions :is(button, a):hover {
+  filter: brightness(.94);
+}
+
+/* KOPIERINGSBEKREFTELSE */
+
+.savnet-side .sh-copy.is-copied {
+  background: #0c5431;
+  border-color: #64d89a;
+  color: #ffffff;
+
+  box-shadow: 0 0 0 2px rgba(53, 193, 106, .2);
+}
+
+.savnet-side .sh-copy.is-error {
+  background: #8b2020;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+html[data-theme="dark"]
+body.savnet-side .sh-print {
+  background: #555b65;
+  color: #ffffff;
+}
+
+html[data-theme="dark"]
+body.savnet-side .sh-feedback {
+  background: #494d55;
+  color: #f1f1f1;
+}
+
+/* ============================================================
+   28. SAMARBEID – STARTSKJERM
+   ============================================================ */
 
 .savnet-side .sar-start-screen {
   display: flex;
   align-items: center;
   justify-content: center;
 
-  min-height: calc(100vh - 100px);
+  min-height: calc(100vh - 58px);
+  min-height: calc(100dvh - 58px);
+
   padding: 24px;
 
   background: var(--sh-bg);
@@ -30,7 +1321,7 @@
   color: var(--sh-text);
 
   border: 1px solid var(--sh-border);
-  border-radius: 12px;
+  border-radius: 10px;
 
   box-shadow: 0 4px 20px rgba(0, 0, 0, .08);
 }
@@ -68,7 +1359,7 @@
   padding: 10px 12px;
 
   background: var(--sh-input);
-  color: #202b39;
+  color: var(--sh-input-text);
 
   border: 1px solid var(--sh-border);
   border-radius: 6px;
@@ -76,16 +1367,20 @@
   font-size: 16px;
   text-align: center;
   letter-spacing: .08em;
+
+  color-scheme: light;
 }
 
 .savnet-side .sar-start-card input::placeholder {
-  color: #667085;
+  color: var(--sh-placeholder);
 
   font-size: 13px;
   letter-spacing: normal;
 }
 
-/* STARTKNAPPER */
+/* ============================================================
+   29. STARTKNAPPER
+   ============================================================ */
 
 .savnet-side .sar-start-button {
   display: flex;
@@ -159,7 +1454,7 @@
 }
 
 /* ============================================================
-   SAMARBEIDSLINJE
+   30. SAMARBEIDSLINJE
    ============================================================ */
 
 .savnet-side .sar-collaboration-bar {
@@ -170,6 +1465,7 @@
   gap: 12px;
 
   min-height: 38px;
+
   margin: 0 12px;
   padding: 6px 10px;
 
@@ -177,7 +1473,7 @@
   color: var(--sh-text);
 
   border: 1px solid var(--sh-border-light);
-  border-radius: 7px;
+  border-radius: 6px;
 
   font-size: 12px;
 }
@@ -191,7 +1487,9 @@
   font-weight: 650;
 }
 
-/* TILKOBLINGSSTATUS */
+/* ============================================================
+   31. TILKOBLINGSSTATUS
+   ============================================================ */
 
 .savnet-side .sar-connection-dot {
   display: inline-block;
@@ -217,7 +1515,9 @@
   background: #8b929b;
 }
 
-/* AKSJONSKODE */
+/* ============================================================
+   32. AKSJONSKODE
+   ============================================================ */
 
 .savnet-side .sar-action-information {
   display: flex;
@@ -232,11 +1532,14 @@
 
 .savnet-side #sarActionCode {
   font-family: Consolas, monospace;
+
   font-size: 13px;
   letter-spacing: .05em;
 }
 
-/* DELTAKERE */
+/* ============================================================
+   33. DELTAKERE – LA1 OG LA2
+   ============================================================ */
 
 .savnet-side .sar-participants {
   display: flex;
@@ -280,7 +1583,9 @@
   background: #35c16a;
 }
 
-/* SMÅ KNAPPER */
+/* ============================================================
+   34. SAMARBEIDSKNAPPER
+   ============================================================ */
 
 .savnet-side .sar-collaboration-actions {
   display: flex;
@@ -309,17 +1614,114 @@
   border-color: var(--sh-blue);
 }
 
-/* SKJUL ELEMENTER */
+/* ============================================================
+   35. RESPONSIVT – MINDRE SKJERMER
+   ============================================================ */
 
-.savnet-side [hidden] {
-  display: none !important;
+@media (max-width: 1300px) {
+
+  html body.savnet-side .app-shell {
+    gap: 9px;
+    padding: 9px;
+  }
+
+  .savnet-side #missingHelicopterForm,
+  .savnet-side .sh-column {
+    gap: 9px;
+  }
+
+  .savnet-side .sh-section,
+  .savnet-side details.sh-phase {
+    padding: 11px 12px;
+  }
+
+  .savnet-side .sh-chips {
+    grid-template-columns:
+      repeat(5, minmax(0, 1fr));
+  }
+
+  .savnet-side .sh-report-actions {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .savnet-side .sh-copy {
+    grid-column: 1 / -1;
+  }
+
 }
 
-/* RESPONSIV VISNING */
+/* ============================================================
+   36. NETTBRETT
+   ============================================================ */
+
+@media (max-width: 1050px) {
+
+  html body.savnet-side .app-shell {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1.35fr);
+  }
+
+  .savnet-side #missingHelicopterForm {
+    grid-column: 1 / -1;
+
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1.35fr);
+  }
+
+  html body.savnet-side .sh-report-panel {
+    grid-column: 1 / -1;
+
+    position: static;
+
+    height: 650px;
+    min-height: 450px;
+  }
+
+}
+
+/* ============================================================
+   37. MOBIL
+   ============================================================ */
 
 @media (max-width: 700px) {
 
+  .savnet-side .sar-header {
+    position: static;
+
+    min-height: 54px;
+    padding: 7px 10px;
+  }
+
+  .savnet-side .sar-header h1 {
+    font-size: 20px;
+  }
+
+  html body.savnet-side .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .savnet-side #missingHelicopterForm {
+    grid-column: 1;
+    grid-template-columns: 1fr;
+  }
+
+  html body.savnet-side .sh-report-panel {
+    grid-column: 1;
+
+    height: 650px;
+  }
+
+  .savnet-side .sh-chips {
+    grid-template-columns:
+      repeat(10, minmax(0, 1fr));
+  }
+
   .savnet-side .sar-start-screen {
+    min-height: calc(100dvh - 54px);
+
     padding: 16px;
   }
 
@@ -338,3 +1740,39 @@
   }
 
 }
+
+@media (max-width: 380px) {
+
+  .savnet-side .sh-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .savnet-side .sh-chips {
+    grid-template-columns:
+      repeat(5, minmax(0, 1fr));
+  }
+
+  .savnet-side .sar-header h1 {
+    font-size: 18px;
+  }
+
+}
+
+/* ============================================================
+   38. REDUSERT BEVEGELSE
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .savnet-side *,
+  .savnet-side *::before,
+  .savnet-side *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+}
+
+/* ============================================================
+   SLUTT – OPSIX SAVNET HELIKOPTER 3.0.1
+   ============================================================ */
