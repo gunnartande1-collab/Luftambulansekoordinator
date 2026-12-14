@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 2.1.0
+   JAVASCRIPT 4.0.0-beta
    ============================================================ */
 
 (() => {
@@ -2467,9 +2467,9 @@ function addCollapseControl(row, main, item) {
      29. TØM SKJEMA
      ========================================================== */
 
-  function resetAll() {
+  function resetAll(skipConfirm = false) {
     if (
-      !confirm(
+      !skipConfirm && !confirm(
         "Vil du tømme hele skjemaet og alle registreringer?"
       )
     ) {
@@ -2565,7 +2565,7 @@ function addCollapseControl(row, main, item) {
 
     $("#resetButton")?.addEventListener(
       "click",
-      resetAll
+      () => resetAll()
     );
 
     $("#emailReportButton")?.addEventListener(
@@ -2577,6 +2577,41 @@ function addCollapseControl(row, main, item) {
   /* ==========================================================
      32. OPPSTART
      ========================================================== */
+
+
+  // Samarbeidsadapter: faglig logikk og rapport beholdes i denne filen.
+  function sharedKey(el) {
+    if (!el?.closest?.('#missingHelicopterForm')) return null;
+    if (el.closest('#traineeContainer')) return 'pax';
+    if (el.closest('#otherTgContainer')) return 'talkgroups';
+    if (el.matches('[data-pob]')) return 'pob';
+    if (el.matches('[data-criterion]')) return 'criterion';
+    if (el.matches('[data-check],[data-sub],[data-answer]') || ['closureReason','deviationNumber','otherContactResource'].includes(el.id)) return 'checklist';
+    if (el.matches('input:not([type=checkbox]),textarea')) return el.id ? 'field:'+el.id : el.dataset.note ? 'note:'+el.dataset.note : null;
+    return null;
+  }
+  function exportShared() {
+    const result = {pob:state.pob,criterion:state.criterion,
+      pax: $$('.pax-row').map(r=>[$('.pax-name',r).value,$('.pax-phone',r).value]),
+      talkgroups: $$('.other-tg-input').map(e=>e.value).filter(Boolean),
+      checklist:{checked:state.checked,sub:state.sub,answers:state.answers,events:state.events,nextEventId:state.nextEventId,
+        closureReason:value('closureReason'),deviationNumber:value('deviationNumber'),otherContactResource:value('otherContactResource')}};
+    $$('#missingHelicopterForm input,#missingHelicopterForm textarea').forEach(e=>{const k=sharedKey(e);if(k?.startsWith('field:')||k?.startsWith('note:'))result[k]=e.value;});
+    return JSON.parse(JSON.stringify(result));
+  }
+  function importShared(data) {
+    for(const [k,v] of Object.entries(data)) {
+      if(k.startsWith('field:')) {const e=document.getElementById(k.slice(6));if(e)e.value=v;}
+      if(k.startsWith('note:')) {const e=$$('[data-note]').find(e=>e.dataset.note===k.slice(5));if(e)e.value=v;}
+    }
+    if('pob' in data)state.pob=data.pob;
+    if('criterion' in data)state.criterion=data.criterion;
+    if('pax' in data){const c=$('#traineeContainer');c.replaceChildren();for(const [name,phone] of data.pax){const r=createPaxRow();$('.pax-name',r).value=name;$('.pax-phone',r).value=phone;c.append(r);}}
+    if('talkgroups' in data){const c=$('#otherTgContainer');c.replaceChildren();for(const v of data.talkgroups){const e=createOtherTgField();e.value=v;c.append(e);}}
+    if(data.checklist){const c=data.checklist;state.checked=c.checked;state.sub=c.sub;state.answers=c.answers;state.events=c.events.map(e=>({...e,time:new Date(e.time)}));state.nextEventId=c.nextEventId;for(const id of ['closureReason','deviationNumber','otherContactResource']){const e=document.getElementById(id);if(e)e.value=c[id]||'';}}
+    refreshPob();refreshCriteria();maintainPax();maintainOtherTg();updateCrewRoles();refreshChecklist();$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
+  }
+  window.OpsixSAR = {exportShared,importShared,sharedKey,reset:()=>resetAll(true)};
 
   function initialize() {
     if (
@@ -2610,7 +2645,7 @@ function addCollapseControl(row, main, item) {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 2.1.0 initialisert."
+        "OPSIX – Savnet helikopter 4.0.0-beta initialisert."
       );
 
     } catch (error) {

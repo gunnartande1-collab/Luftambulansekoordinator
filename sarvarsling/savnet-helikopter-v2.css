@@ -1,11 +1,11 @@
 
 /* ============================================================
-   OPSIX – SAVNET HELIKOPTER
-   KOMPLETT CSS – VERSJON 3.0.1
+   OPSIX â€“ SAVNET HELIKOPTER
+   KOMPLETT CSS â€“ VERSJON 3.0.1
    ============================================================ */
 
 /* ============================================================
-   1. FARGEPALETT – LYS MODUS
+   1. FARGEPALETT â€“ LYS MODUS
    ============================================================ */
 
 body.savnet-side {
@@ -44,7 +44,7 @@ body.savnet-side {
 }
 
 /* ============================================================
-   2. FARGEPALETT – MØRK MODUS
+   2. FARGEPALETT â€“ MÃ˜RK MODUS
    ============================================================ */
 
 html[data-theme="dark"] body.savnet-side {
@@ -252,7 +252,7 @@ html[data-theme="dark"] body.savnet-side {
 }
 
 /* ============================================================
-   6. HOVEDOPPSETT – TRE KOLONNER
+   6. HOVEDOPPSETT â€“ TRE KOLONNER
    ============================================================ */
 
 html body.savnet-side .app-shell {
@@ -583,7 +583,7 @@ body.savnet-side .sh-role img {
 }
 
 /* ============================================================
-   12. UTLØSENDE KRITERIUM
+   12. UTLÃ˜SENDE KRITERIUM
    ============================================================ */
 
 .savnet-side .sh-criteria {
@@ -1117,7 +1117,7 @@ html body.savnet-side .sh-report-panel {
 }
 
 /* ============================================================
-   25. PÅMINNELSE OM AMIS
+   25. PÃ…MINNELSE OM AMIS
    ============================================================ */
 
 .savnet-side .sar-reminder {
@@ -1291,7 +1291,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   28. SAMARBEID – STARTSKJERM
+   28. SAMARBEID â€“ STARTSKJERM
    ============================================================ */
 
 .savnet-side .sar-start-screen {
@@ -1538,7 +1538,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   33. DELTAKERE – LA1 OG LA2
+   33. DELTAKERE â€“ LA1 OG LA2
    ============================================================ */
 
 .savnet-side .sar-participants {
@@ -1615,7 +1615,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   35. RESPONSIVT – MINDRE SKJERMER
+   35. RESPONSIVT â€“ MINDRE SKJERMER
    ============================================================ */
 
 @media (max-width: 1300px) {
@@ -1774,12 +1774,12 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   SLUTT – OPSIX SAVNET HELIKOPTER 3.0.1
+   SLUTT â€“ OPSIX SAVNET HELIKOPTER 3.0.1
    ============================================================ */
 
 
 /* ============================================================
-   OPSIX – SAMARBEID 3.3.0
+   OPSIX â€“ SAMARBEID 3.3.0
    REDIGERINGSINDIKATOR
    ============================================================ */
 
@@ -1824,3 +1824,6 @@ body.savnet-side .sh-feedback {
     box-shadow 120ms ease;
 }
 
+
+.sar-collaboration-actions {flex-wrap:wrap;}
+.sar-remote-editing {background:#c0c4c9!important;color:#30343a!important;}

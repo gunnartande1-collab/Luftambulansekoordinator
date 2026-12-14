@@ -1,14 +1,1 @@
-
-{
-  "name": "opsix-sar-savnet-helikopter",
-  "version": "3.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
-  },
-  "devDependencies": {
-    "wrangler": "^4.0.0"
-  }
-}
+{"name":"opsix-sar-savnet-helikopter","version":"4.0.0-beta","private":true,"type":"module","scripts":{"dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.0.0"}}
