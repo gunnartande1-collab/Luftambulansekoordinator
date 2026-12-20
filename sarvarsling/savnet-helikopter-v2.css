@@ -1,11 +1,11 @@
 
 /* ============================================================
-   OPSIX â€“ SAVNET HELIKOPTER
-   KOMPLETT CSS â€“ VERSJON 3.0.1
+   OPSIX Ã¢â‚¬â€œ SAVNET HELIKOPTER
+   KOMPLETT CSS Ã¢â‚¬â€œ VERSJON 3.0.1
    ============================================================ */
 
 /* ============================================================
-   1. FARGEPALETT â€“ LYS MODUS
+   1. FARGEPALETT Ã¢â‚¬â€œ LYS MODUS
    ============================================================ */
 
 body.savnet-side {
@@ -44,7 +44,7 @@ body.savnet-side {
 }
 
 /* ============================================================
-   2. FARGEPALETT â€“ MÃ˜RK MODUS
+   2. FARGEPALETT Ã¢â‚¬â€œ MÃƒËœRK MODUS
    ============================================================ */
 
 html[data-theme="dark"] body.savnet-side {
@@ -252,7 +252,7 @@ html[data-theme="dark"] body.savnet-side {
 }
 
 /* ============================================================
-   6. HOVEDOPPSETT â€“ TRE KOLONNER
+   6. HOVEDOPPSETT Ã¢â‚¬â€œ TRE KOLONNER
    ============================================================ */
 
 html body.savnet-side .app-shell {
@@ -583,7 +583,7 @@ body.savnet-side .sh-role img {
 }
 
 /* ============================================================
-   12. UTLÃ˜SENDE KRITERIUM
+   12. UTLÃƒËœSENDE KRITERIUM
    ============================================================ */
 
 .savnet-side .sh-criteria {
@@ -1117,7 +1117,7 @@ html body.savnet-side .sh-report-panel {
 }
 
 /* ============================================================
-   25. PÃ…MINNELSE OM AMIS
+   25. PÃƒâ€¦MINNELSE OM AMIS
    ============================================================ */
 
 .savnet-side .sar-reminder {
@@ -1291,7 +1291,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   28. SAMARBEID â€“ STARTSKJERM
+   28. SAMARBEID Ã¢â‚¬â€œ STARTSKJERM
    ============================================================ */
 
 .savnet-side .sar-start-screen {
@@ -1538,7 +1538,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   33. DELTAKERE â€“ LA1 OG LA2
+   33. DELTAKERE Ã¢â‚¬â€œ LA1 OG LA2
    ============================================================ */
 
 .savnet-side .sar-participants {
@@ -1615,7 +1615,7 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   35. RESPONSIVT â€“ MINDRE SKJERMER
+   35. RESPONSIVT Ã¢â‚¬â€œ MINDRE SKJERMER
    ============================================================ */
 
 @media (max-width: 1300px) {
@@ -1774,12 +1774,12 @@ body.savnet-side .sh-feedback {
 }
 
 /* ============================================================
-   SLUTT â€“ OPSIX SAVNET HELIKOPTER 3.0.1
+   SLUTT Ã¢â‚¬â€œ OPSIX SAVNET HELIKOPTER 3.0.1
    ============================================================ */
 
 
 /* ============================================================
-   OPSIX â€“ SAMARBEID 3.3.0
+   OPSIX Ã¢â‚¬â€œ SAMARBEID 3.3.0
    REDIGERINGSINDIKATOR
    ============================================================ */
 
@@ -1827,3 +1827,71 @@ body.savnet-side .sh-feedback {
 
 .sar-collaboration-actions {flex-wrap:wrap;}
 .sar-remote-editing {background:#c0c4c9!important;color:#30343a!important;}
+/* OPSIX 4.1.1 Beta â€“ kompakt samarbeid og utfylte felt */
+.savnet-side .sar-header {
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 12px;
+}
+.savnet-side .sar-header .sar-collaboration-bar {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 5px 9px;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+}
+.savnet-side .sar-header h1 { grid-row: 1; }
+.savnet-side .sar-settings { grid-row: 1; }
+.savnet-side .sar-header .sar-action-information { padding-left: 0; border: 0; }
+.savnet-side .sar-header .sar-participants { flex-wrap: wrap; }
+.savnet-side .sar-code-button { background: transparent; border: 0; padding: 2px; color: var(--sh-text); cursor: pointer; }
+.savnet-side .sar-code-button:hover { color: var(--sh-blue); }
+.savnet-side .sar-participant:not(.is-online) { color: var(--sh-muted); }
+.savnet-side .sar-field-notice,
+.savnet-side .sar-position-status { margin: 3px 0 0; }
+.savnet-side .sar-lookup-option { display: flex; align-items: center; gap: 6px; }
+.savnet-side .sar-recovery { display: grid; gap: 6px; }
+.savnet-side .sar-session-notice {
+  margin: 0 12px 8px;
+  padding: 8px 12px;
+  color: var(--sh-text);
+  border: 1px solid var(--sh-border);
+  border-radius: 6px;
+  background: var(--sh-surface);
+  font-size: 12px;
+}
+.savnet-side #missingHelicopterForm input.sar-filled:not(.sar-remote-editing),
+.savnet-side #missingHelicopterForm textarea.sar-filled:not(.sar-remote-editing) {
+  background: #526a84;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  border-color: var(--sh-blue);
+  opacity: 1;
+}
+.savnet-side #missingHelicopterForm :is(input,textarea).sar-remote-editing {
+  background: #c0c4c9 !important;
+  color: #30343a !important;
+  -webkit-text-fill-color: #30343a !important;
+}
+.savnet-side .sar-aircraft-contacts input { cursor: default; }
+@media(max-width: 900px) {
+  .savnet-side .sar-header { grid-template-columns: minmax(0,1fr) auto; }
+  .savnet-side .sar-header h1 { grid-column: 1; grid-row: 1; text-align: left; }
+  .savnet-side .sar-settings { grid-column: 2; grid-row: 1; }
+  .savnet-side .sar-header .sar-collaboration-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* 4.1.1 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
+.savnet-side .sh-end {
+  grid-column: 1 / -1;
+}
+.savnet-side .sh-end:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}

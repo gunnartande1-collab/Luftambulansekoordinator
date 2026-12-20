@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Savnet helikopter | OPSIX</title>
 
-<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.0.0-beta">
+<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.1-beta">
 
-<script src="savnet-helikopter.js?v=4.0.0-beta" defer></script>
+<script src="savnet-helikopter.js?v=4.1.1-beta-bindestrek" defer></script>
 
-<script src="samarbeid.js?v=4.0.0-beta" defer></script>
+<script src="samarbeid.js?v=4.1.1-beta" defer></script>
 </head>
 
 <body class="savnet-side">
@@ -63,7 +63,10 @@
           <option value="light">Lys modus</option>
         </select>
 
-      <p class="sar-version">Versjon 4.0.0-beta</p>
+      <label class="sar-lookup-option"><input id="sarPlaceLookup" type="checkbox"> Automatisk stedsnavn (kun test)</label>
+        <p class="sh-info">Når aktivert, sendes koordinater til Kartverket. Bruk kun fiktive posisjoner.</p>
+        <div id="sarRecovery" class="sar-recovery" hidden></div>
+        <p class="sar-version">Versjon 4.1.1-beta</p>
 
       </div>
 
@@ -121,20 +124,21 @@
           <h2>2. Posisjon</h2>
 
           <div class="sh-field">
-            <label for="utmPosition">UTM</label>
-            <input id="utmPosition" type="text">
+            <label for="utmPosition">UTM (WGS84)</label>
+            <input id="utmPosition" type="text" placeholder="33N 500000 6651411" aria-describedby="positionStatus">
           </div>
 
           <div class="sh-field sh-mt">
             <label for="dmmPosition">
               Grader og desimalminutter
             </label>
-            <input id="dmmPosition" type="text">
+            <input id="dmmPosition" type="text" placeholder="N 60° 00.000′ E 015° 00.000′" aria-describedby="positionStatus">
           </div>
 
           <div class="sh-field sh-mt">
             <label for="placeName">Stedsnavn / område</label>
             <input id="placeName" type="text">
+            <p id="positionStatus" class="sh-info sar-position-status" role="status" hidden></p>
           </div>
 
         </section>
@@ -190,6 +194,12 @@
 
           </div>
 
+          <div class="sar-aircraft-contacts sh-grid-2 sh-mt">
+            <div class="sh-field"><label for="aircraftDdi1">DDI 1</label><input id="aircraftDdi1" type="tel" readonly placeholder="Ikke registrert"></div>
+            <div class="sh-field"><label for="aircraftDdi2">DDI 2</label><input id="aircraftDdi2" type="tel" readonly placeholder="Ikke registrert"></div>
+            <div class="sh-field"><label for="aircraftSat">Satellitt</label><input id="aircraftSat" type="tel" readonly placeholder="Ikke registrert"></div>
+            <div class="sh-field"><label for="aircraftSatHandheld">Satellitt håndholdt</label><input id="aircraftSatHandheld" type="tel" readonly placeholder="Ikke registrert"></div>
+          </div>
           <div class="sh-crew-list">
 
             <div class="sh-person">
@@ -400,21 +410,7 @@
 
         <h2>Rapporttekst</h2>
 
-        <p id="reportStatus" role="status">
-          Oppdateres automatisk
-        </p>
-
-      </div>
-
-      <div class="sar-reminder">
-
-        <strong>Dokumentasjon i AMIS</strong>
-
-        <p>
-          Kopier oppdatert aksjonslogg til AMIS fortløpende
-          og ved avslutning, slik at hele AMK har oversikt
-          over siste status.
-        </p>
+        <p id="reportStatus" role="status" hidden></p>
 
       </div>
 
@@ -432,10 +428,6 @@
           Skriv ut
         </button>
 
-        <button type="button" id="resetButton" class="sh-reset">
-          Tøm skjema
-        </button>
-
         <a class="sh-procedure"
           href="https://ehandbok.ous-hf.no/document/144250"
           target="_blank" rel="noopener noreferrer">
@@ -445,6 +437,10 @@
         <button type="button" id="emailReportButton"
           class="sh-feedback">
           Send tilbakemelding
+        </button>
+
+        <button type="button" id="sarEndAction" class="sh-reset sh-end" disabled>
+          Tøm og avslutt savnet helikopter
         </button>
 
       </div>
