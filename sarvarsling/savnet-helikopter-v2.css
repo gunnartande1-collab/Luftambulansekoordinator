@@ -1827,7 +1827,7 @@ body.savnet-side .sh-feedback {
 
 .sar-collaboration-actions {flex-wrap:wrap;}
 .sar-remote-editing {background:#c0c4c9!important;color:#30343a!important;}
-/* OPSIX 4.1.1 Beta â€“ kompakt samarbeid og utfylte felt */
+/* OPSIX 4.1.2 Beta â€“ kompakt samarbeid og utfylte felt */
 .savnet-side .sar-header {
   grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
   gap: 12px;
@@ -1887,11 +1887,41 @@ body.savnet-side .sh-feedback {
   .savnet-side .sar-header .sar-collaboration-bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
-/* 4.1.1 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
+/* 4.1.2 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
 .savnet-side .sh-end {
   grid-column: 1 / -1;
 }
 .savnet-side .sh-end:disabled {
   cursor: not-allowed;
   opacity: .55;
+}
+
+/* Stabilitetsoppdatering: synlig feltkonflikt, uten Ã¥ endre hovedoppsettet. */
+.savnet-side #missingHelicopterForm .sar-field-conflict {
+  outline: 2px solid #d97706;
+  outline-offset: 1px;
+}
+.savnet-side #missingHelicopterForm button.sar-remote-editing {
+  background: #c0c4c9 !important;
+  color: #30343a !important;
+}
+.savnet-side .sar-conflict-item {
+  padding: 8px;
+  border: 1px solid var(--sh-border);
+  border-radius: 6px;
+}
+.savnet-side .sar-conflict-item summary { cursor: pointer; font-weight: 650; }
+.savnet-side .sar-conflict-item pre {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  background: var(--sh-bg);
+  padding: 5px;
+}
+.savnet-side .sar-conflict-item button { margin: 3px; }
+.savnet-side .sar-settings-panel:has(#sarConflictList:not([hidden])) {
+  max-height: min(75vh, 600px);
+  overflow-y: auto;
 }

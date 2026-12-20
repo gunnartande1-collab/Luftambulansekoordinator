@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.0.0-beta
+   JAVASCRIPT 4.1.2-beta
    ============================================================ */
 
 (() => {
@@ -14,7 +14,7 @@
 
   const state = {
     pob: null,
-    criterion: null,
+    criterion: [],
     checked: {},
     sub: {},
     answers: {
@@ -23,11 +23,10 @@
       tracking: null
     },
     events: [],
-    nextEventId: 1
   };
 
   const COLLAPSIBLE_ITEMS = new Set([
-    "v1", "k6", "h1", "h2"
+    "v1", "k5", "h1", "h2"
   ]);
 
   let lastCopiedReport = null;
@@ -63,7 +62,7 @@
             "Sett markering for sist kjente posisjon i Transmed",
             "Legg UTM inn i AMIS",
             "Type: Søk og redning",
-            "Legg inn aksjonsmal"
+            "Kopier inn rapporttekst"
           ]
         },
         {
@@ -144,14 +143,14 @@
         },
         {
           id: "h4",
-          title: "Varsle OPL AMK",
-          report: "Varslet OPL AMK Oslo",
+          title: "Ring og varsle OPL AMK",
+          report: "Ringt og varslet OPL AMK Oslo",
           timed: true
         },
         {
           id: "h5",
-          title: "Varsle operativ vakt NLA",
-          report: "Varslet operativ vakt NLA",
+          title: "Ring og varsle operativ vakt NLA",
+          report: "Ringt og varslet operativ vakt NLA",
           timed: true
         },
         {
@@ -638,7 +637,19 @@
     );
   }
 
+  // Verifiserte kontaktdata fylles inn her når registeret er mottatt.
+  // Nøkkel = registreringsnummer; verdi = {ddi1, ddi2, sat, satHandheld}.
+  const AIRCRAFT_CONTACTS = Object.freeze({});
+  const CONTACT_IDS = {aircraftDdi1:"ddi1", aircraftDdi2:"ddi2", aircraftSat:"sat", aircraftSatHandheld:"satHandheld"};
+  function updateAircraftContacts() {
+    const entry = AIRCRAFT_CONTACTS[normalizeRegistration(value("registration"))] || {};
+    for (const [id,key] of Object.entries(CONTACT_IDS)) {
+      const field = $("#"+id);
+      if (field) field.value = entry[key] || "";
+    }
+  }
   function updateCrewRoles() {
+    updateAircraftContacts();
     const police = policeHelicopter();
 
     if ($("#rescuerRole")) {
@@ -916,7 +927,7 @@
         const n = Number(button.dataset.criterion);
 
         state.criterion =
-          state.criterion === n ? null : n;
+          state.criterion.includes(n) ? state.criterion.filter(x => x !== n) : [...state.criterion, n].sort();
 
         refreshCriteria();
         updateReport();
@@ -929,8 +940,7 @@
   function refreshCriteria() {
     $$("#criteriaButtons button").forEach(button => {
       const active =
-        Number(button.dataset.criterion) ===
-        state.criterion;
+        state.criterion.includes(Number(button.dataset.criterion));
 
       button.classList.toggle("active", active);
 
@@ -943,7 +953,7 @@
     const wrapper = $("#observationWrapper");
 
     if (wrapper) {
-      wrapper.hidden = state.criterion !== 3;
+      wrapper.hidden = !state.criterion.includes(3);
     }
   }
 
@@ -1330,7 +1340,7 @@ function addCollapseControl(row, main, item) {
       createChoiceGroup(
         "elt",
         "ELT eller PLB aktivert?",
-        ["Ja", "Nei", "Uavklart"]
+        ["Ja", "Nei"]
       )
     );
 
@@ -1346,7 +1356,7 @@ function addCollapseControl(row, main, item) {
       createChoiceGroup(
         "tracking",
         "Bedt HRS om mobilsporing?",
-        ["Ja", "Nei", "Uavklart"]
+        ["Ja", "Nei"]
       )
     );
 
@@ -1432,7 +1442,7 @@ function addCollapseControl(row, main, item) {
 
   function addEvent(key, title, note = "") {
     state.events.push({
-      id: state.nextEventId++,
+      id: crypto.randomUUID(),
       key,
       title,
       note,
@@ -1445,8 +1455,7 @@ function addCollapseControl(row, main, item) {
       .filter(event => event.key === key)
       .sort(
         (a, b) =>
-          a.time.getTime() - b.time.getTime() ||
-          a.id - b.id
+          a.time.getTime() - b.time.getTime()
       );
   }
 
@@ -1523,7 +1532,7 @@ function addCollapseControl(row, main, item) {
         removeEventsFor(mainEventKey("k5"));
       }
 
-      if (!checked && state.answers.atcc === "Ja") {
+      if (!checked && state.answers.atcc) {
         state.answers.atcc = null;
 
         removeEventsFor(
@@ -1601,47 +1610,26 @@ function addCollapseControl(row, main, item) {
      18. JA / NEI / UAVKLART
      ========================================================== */
 
+  function answerDescription(key) {
+    return $("#" + key + "Description");
+  }
+
   function changeAnswer(key, selected) {
-    if (!(key in state.answers)) return;
-
+    if (!(key in state.answers) || !["Ja", "Nei"].includes(selected)) return;
     const previous = state.answers[key];
-
-    const next =
-      previous === selected ? null : selected;
-
-    state.answers[key] = next;
-
+    if (previous === selected) return;
     const eventKey = answerEventKey(key);
-
-    removeEventsFor(eventKey);
-
-    if (next) {
-      addEvent(
-        eventKey,
-        ANSWER_TITLES[key] + ": " + next
-      );
-    }
-
-    /* ATCC – eksisterende logikk */
-
+    const description = answerDescription(key);
+    // Keep the former answer and its notes exactly as recorded.
+    const latest = eventsFor(eventKey).at(-1);
+    if (latest && previous === "Ja") latest.note = description?.value.trim() || "";
     if (key === "atcc") {
-      if (next === "Ja") {
-        state.checked.k5 = true;
-      } else {
-        state.checked.k5 = false;
-      }
-
-      removeEventsFor(
-        mainEventKey("k5")
-      );
+      state.checked.k5 = true;
+      removeEventsFor(mainEventKey("k5"));
     }
-
-    /*
-      SAR-varsling fullføres manuelt.
-      Svar på mobilsporing skal ikke alene
-      markere hele SAR-varslingen som gjennomført.
-    */
-
+    if (description) description.value = "";
+    state.answers[key] = selected;
+    addEvent(eventKey, ANSWER_TITLES[key] + ": " + selected);
     refreshChecklist();
     updateReport();
   }
@@ -1829,11 +1817,11 @@ function addCollapseControl(row, main, item) {
 
           if (
             item.id === "k5" &&
-            state.answers.atcc === "Ja"
+            state.answers.atcc
           ) {
             const atccEvent = eventsFor(
               answerEventKey("atcc")
-            )[0];
+            ).at(-1);
 
             time.textContent = atccEvent
               ? clock(atccEvent.time)
@@ -1876,10 +1864,7 @@ function addCollapseControl(row, main, item) {
       const detail = $("#" + key + "Detail");
 
       if (detail) {
-        detail.hidden = ![
-          "Ja",
-          "Uavklart"
-        ].includes(state.answers[key]);
+        detail.hidden = state.answers[key] !== "Ja";
       }
     }
   }
@@ -1919,6 +1904,12 @@ function addCollapseControl(row, main, item) {
 
       if (target.closest("#otherTgContainer")) {
         maintainOtherTg();
+      }
+
+      if (["atccDescription", "eltDescription", "trackingDescription"].includes(target.id)) {
+        const key = target.id.replace("Description", "");
+        const latest = eventsFor(answerEventKey(key)).at(-1);
+        if (latest && state.answers[key] === "Ja") latest.note = target.value.trim();
       }
 
       if (
@@ -2031,7 +2022,7 @@ function addCollapseControl(row, main, item) {
       role + ": " +
       [name, phone]
         .filter(Boolean)
-        .join(" – ")
+        .join(" - ")
     );
   }
 
@@ -2050,7 +2041,7 @@ function addCollapseControl(row, main, item) {
           (
             [name, phone]
               .filter(Boolean)
-              .join(" – ") ||
+              .join(" - ") ||
             "Ikke registrert"
           )
         );
@@ -2062,222 +2053,126 @@ function addCollapseControl(row, main, item) {
      ========================================================== */
 
   function generateReport() {
-    const separator =
-      "----------------------------------------";
-
     const police = policeHelicopter();
-
+    // Blank lines instead of long sequences of hyphens, which some
+    // receiving applications turn into horizontal rules.
     const lines = [
       "SAVNET HELIKOPTER",
+      "",
+      "1. TG",
       "TG: " + getTalkgroups().join(" // "),
-      separator,
-
-      "SIST KJENTE POSISJON:",
+      "",
+      "2. POSISJON",
       "UTM: " + value("utmPosition"),
       "Grader/desimalminutter: " + value("dmmPosition"),
       "Stedsnavn: " + value("placeName"),
-      separator,
-
-      "HELIKOPTER:",
-      "Ressurs-ID: " +
-        normalizeResource(value("resourceId")),
-
-      "Reg.nr.: " +
-        normalizeRegistration(value("registration")),
-
+      ...((value("utmPosition") || value("dmmPosition")) && !(value("utmPosition") && value("dmmPosition"))
+        ? ["MERK: Ufullstendig/ikke konvertert posisjon - kontroller."] : []),
+      "",
+      "3. CREW MANIFEST",
+      "Ressurs-ID: " + normalizeResource(value("resourceId")),
+      "Reg.nr.: " + normalizeRegistration(value("registration")),
+      ...[["DDI 1","aircraftDdi1"],["DDI 2","aircraftDdi2"],["Satellitt","aircraftSat"],["Satellitt håndholdt","aircraftSatHandheld"]]
+        .filter(([,id]) => value(id)).map(([label,id]) => label + ": " + value(id)),
       "Callsign: " + value("callsign"),
       "POB: " + (state.pob ?? "")
     ];
 
-    const paxCount =
-      $$("#traineeContainer .pax-row").length;
-
+    const paxCount = $$("#traineeContainer .pax-row").length;
     if (state.pob !== null) {
-      const expectedPax =
-        Math.max(0, state.pob - 3);
-
       if (state.pob < 3) {
-        lines.push(
-          "MERK: POB under 3 – faktisk besetning må avklares."
-        );
-
-      } else if (paxCount > expectedPax) {
-        lines.push(
-          "MERK: Avvik mellom POB og registrerte PAX."
-        );
+        lines.push("MERK: POB under 3 - faktisk besetning må avklares.");
+      } else if (paxCount > Math.max(0,state.pob - 3)) {
+        lines.push("MERK: Avvik mellom POB og registrerte PAX.");
       }
-
     } else if (paxCount > 0) {
-      lines.push(
-        "MERK: POB ikke valgt – PAX-opplysninger er beholdt."
-      );
+      lines.push("MERK: POB ikke valgt - PAX-opplysninger er beholdt.");
     }
 
     lines.push(
-      separator,
-
-      "FLIGHT FOLLOWING:",
+      personLine("Pilot", "pilotName", "pilotPhone"),
+      personLine(police ? "PCM" : "HCM", "rescuerName", "rescuerPhone"),
+      personLine(police ? "PCM" : "Lege", "doctorName", "doctorPhone"),
+      ...paxLines(),
+      "",
+      "4. FLIGHT FOLLOWING",
       "Fra: " + value("fromLocation"),
       "Til: " + value("toLocation"),
       "Planlagt flyrute: " + value("plannedRoute"),
-
-      "Tatt av: " +
-        formatTimeInput(value("departureTime")),
-
-      "ETA: " +
-        formatTimeInput(value("etaTime")),
-
-      separator,
-
-      "UTLØSENDE KRITERIUM:",
-      CRITERIA[state.criterion] || ""
+      "Tatt av: " + formatTimeInput(value("departureTime")),
+      "ETA: " + formatTimeInput(value("etaTime")),
+      "",
+      "5. UTLØSENDE KRITERIUM",
+      ...[...state.criterion].sort().map(n => CRITERIA[n])
     );
-
-    if (state.criterion === 3) {
-      lines.push(
-        "Observasjoner: " + value("observations")
-      );
+    if (state.criterion.includes(3)) {
+      lines.push("Observasjoner: " + value("observations"));
     }
 
-    lines.push(
-      separator,
-      "CREW manifest:",
-
-      personLine(
-        "Pilot",
-        "pilotName",
-        "pilotPhone"
-      ),
-
-      personLine(
-        police ? "PCM" : "HCM",
-        "rescuerName",
-        "rescuerPhone"
-      ),
-
-      personLine(
-        police ? "PCM" : "Lege",
-        "doctorName",
-        "doctorPhone"
-      ),
-
-      ...paxLines(),
-
-      separator,
-      "KRONOLOGISK HENDELSESLOGG:"
+    // Map each event to the checklist section where it originated.
+    const answerItems = {atcc:"k5",elt:"h1",tracking:"h1"};
+    const eventItem = event => {
+      const [type,id] = event.key.split(":");
+      if (type === "answer") return answerItems[id];
+      if (type === "i" || type === "s") return id;
+      return null;
+    };
+    const events = [...state.events].sort((a,b) =>
+      a.time.getTime() - b.time.getTime()
     );
+    const completed = {
+      v1: "Hendelse opprettet i AMIS",
+      v2: "Satt tiltak OPL AMK og ressurs OPL A",
+      k6: "Kontaktet aktuelle kilder som kan ha informasjon",
+      h1: "Iverksatt SAR-varsling og satt tiltak i AMIS",
+      h2: "Varslet nærmeste LA-ressurser i RW til savnet helikopter",
+      h7: "Ført fortløpende i AMIS og oppdatert ressurser og HRS i SAR-TG"
+    };
+    const phaseTitles = {
+      varsling: "6. VARSLING",
+      kontakt: "7. FORSØK PÅ KONTAKT",
+      havari: "8. MISTANKE OM / BEKREFTET HAVARI",
+      dokumentasjon: "9. AVSLUTNING"
+    };
 
-    const events = [...state.events].sort(
-      (a, b) =>
-        a.time.getTime() - b.time.getTime() ||
-        a.id - b.id
-    );
-
-    if (!events.length) {
-      lines.push(
-        "Ingen tidsfestede tiltak registrert."
-      );
-    }
-
-    events.forEach(event => {
-      /* ATCC, ELT OG MOBILSPORING */
-
-      if (event.key.startsWith("answer:")) {
-        const key = event.key.slice(
-          "answer:".length
-        );
-
-        const answer = state.answers[key];
-
-        if (!answer) return;
-
-        const title = ANSWER_TITLES[key];
-
-        if (!title) return;
-
-        const descriptionId =
-          key === "atcc"
-            ? "atccDescription"
-            : key + "Description";
-
-        const detail = value(descriptionId);
-
-        let reportLine =
-          clock(event.time) +
-          " – " +
-          title +
-          ": " +
-          answer;
-
-        if (
-          detail &&
-          (
-            (key === "atcc" && answer === "Ja") ||
-            (
-              key !== "atcc" &&
-              ["Ja", "Uavklart"].includes(answer)
-            )
-          )
-        ) {
-          reportLine += ". " + detail;
+    for (const phase of PHASES) {
+      lines.push("",phaseTitles[phase.id]);
+      const start = lines.length;
+      const ids = new Set(phase.items.map(i=>i.id));
+      // Completed untimed entries are shown without an invented timestamp.
+      for (const item of phase.items) {
+        if (!item.timed && item.id !== "d4" && state.checked[item.id] && completed[item.id]) {
+          lines.push(completed[item.id]);
         }
-
-        lines.push(reportLine);
-
-        return;
       }
-
-      /* ØVRIGE TIDSFESTEDE TILTAK */
-
-      let note = event.note;
-
-      if (
-        event.key === mainEventKey("h3")
-      ) {
-        note = getNote("h3");
+      // Preserve chronological ordering within this section, including
+      // every recorded change of answer (not just the most recent answer).
+      for (const event of events) {
+        if (!ids.has(eventItem(event))) continue;
+        if (event.key.startsWith("answer:")) {
+          lines.push(clock(event.time) + " - " + event.title +
+            (event.note ? ". " + event.note : ""));
+          continue;
+        }
+        let note = event.note;
+        if (event.key === mainEventKey("h3")) note = getNote("h3");
+        if (event.key === mainEventKey("d3")) {
+          if (!state.checked.d3) continue;
+          note = value("closureReason") || note;
+        }
+        if (event.key === mainEventKey("k5") && state.answers.atcc) continue;
+        lines.push(clock(event.time) + " - " + event.title +
+          (note ? " - " + note : ""));
       }
-
-      if (
-        event.key === mainEventKey("d3")
-      ) {
-        if (!state.checked.d3) return;
-
-        note = value("closureReason") || note;
+      if (phase.id === "dokumentasjon" && (state.checked.d4 || value("deviationNumber"))) {
+        lines.push("Avviksnummer: " + (value("deviationNumber") || "Ikke angitt"));
       }
-
-      if (
-        event.key === mainEventKey("k5") &&
-        state.answers.atcc
-      ) {
-        return;
-      }
-
-      lines.push(
-        clock(event.time) +
-        " – " +
-        event.title +
-        (note ? " – " + note : "")
-      );
-    });
-
-    /* AVVIK */
-
-    if (
-      state.checked.d4 ||
-      value("deviationNumber")
-    ) {
-      lines.push(
-        separator,
-        "AVVIK:",
-        "Avviksnummer: " +
-          (
-            value("deviationNumber") ||
-            "Ikke angitt"
-          )
-      );
+      if (lines.length === start) lines.push("Ingen tiltak registrert.");
     }
-
-    return lines.join("\n");
+    // Preserve ordinary hyphens and normalize typographic dash characters
+    // in both generated text and pasted free text for AMIS.
+    return lines.join("\n").replace(/[\u2010-\u2015\u2212]/g,"-")
+      .replace(/[\u00a0\u202f]/g," ");
   }
 
   /* ==========================================================
@@ -2309,9 +2204,9 @@ function addCollapseControl(row, main, item) {
       ? "Rapport kopiert"
       : "Kopier tekst";
 
+    status.hidden = !lastCopiedTime;
     if (!lastCopiedTime) {
-      status.textContent =
-        "Oppdateres automatisk";
+      status.textContent = "";
 
     } else if (isCopied) {
       status.textContent =
@@ -2335,6 +2230,7 @@ function addCollapseControl(row, main, item) {
     if (!output) return;
 
     try {
+      refreshFilledFields();
       output.value = generateReport();
 
       reportValid = true;
@@ -2355,6 +2251,7 @@ function addCollapseControl(row, main, item) {
       const status = $("#reportStatus");
 
       if (status) {
+        status.hidden = false;
         status.textContent =
           "Rapportfeil – kontroller skjemaet";
       }
@@ -2477,9 +2374,10 @@ function addCollapseControl(row, main, item) {
     }
 
     $("#missingHelicopterForm")?.reset();
+    positionImported();
 
     state.pob = null;
-    state.criterion = null;
+    state.criterion = [];
     state.checked = {};
     state.sub = {};
 
@@ -2490,7 +2388,6 @@ function addCollapseControl(row, main, item) {
     };
 
     state.events = [];
-    state.nextEventId = 1;
 
     lastCopiedReport = null;
     lastCopiedTime = null;
@@ -2563,11 +2460,6 @@ function addCollapseControl(row, main, item) {
       printReport
     );
 
-    $("#resetButton")?.addEventListener(
-      "click",
-      () => resetAll()
-    );
-
     $("#emailReportButton")?.addEventListener(
       "click",
       sendFeedback
@@ -2579,39 +2471,287 @@ function addCollapseControl(row, main, item) {
      ========================================================== */
 
 
-  // Samarbeidsadapter: faglig logikk og rapport beholdes i denne filen.
+  /* WGS84 / UTM – lokal konvertering, ingen nettverkskall. */
+  const RAD = Math.PI / 180;
+  const FLATTENING = 1 / 298.257223563;
+  const ECC = Math.sqrt(FLATTENING * (2 - FLATTENING));
+  const N = FLATTENING / (2 - FLATTENING);
+  const A = 6378137 / (1 + N) * (1 + N**2/4 + N**4/64 + N**6/256);
+  const K = 0.9996;
+  const ALPHA = [
+    N/2-2*N**2/3+5*N**3/16+41*N**4/180-127*N**5/288+7891*N**6/37800,
+    13*N**2/48-3*N**3/5+557*N**4/1440+281*N**5/630-1983433*N**6/1935360,
+    61*N**3/240-103*N**4/140+15061*N**5/26880+167603*N**6/181440,
+    49561*N**4/161280-179*N**5/168+6601661*N**6/7257600,
+    34729*N**5/80640-3418889*N**6/1995840,
+    212378941*N**6/319334400
+  ];
+  const BETA = [
+    N/2-2*N**2/3+37*N**3/96-N**4/360-81*N**5/512+96199*N**6/604800,
+    N**2/48+N**3/15-437*N**4/1440+46*N**5/105-1118711*N**6/3870720,
+    17*N**3/480-37*N**4/840-209*N**5/4480+5569*N**6/90720,
+    4397*N**4/161280-11*N**5/504-830251*N**6/7257600,
+    4583*N**5/161280-108847*N**6/3991680,
+    20648693*N**6/638668800
+  ];
+  function zoneFor(lat,lon) {
+    let zone = Math.min(60, Math.floor((lon+180)/6)+1);
+    if(lat>=56&&lat<64&&lon>=3&&lon<12) zone=32;
+    if(lat>=72&&lat<84&&lon>=0&&lon<42) zone=lon<9?31:lon<21?33:lon<33?35:37;
+    return zone;
+  }
+  function toUtm(lat,lon,zone=zoneFor(lat,lon)) {
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -80||lat > 84||Math.abs(lon)>180||zone<1||zone>60) throw Error("Posisjonen er utenfor UTM-området.");
+    const phi=lat*RAD, lam=(lon-(zone*6-183))*RAD;
+    if(Math.abs(lam)>15*RAD) throw Error("UTM-sonen ligger for langt fra posisjonen.");
+    const taup=Math.sinh(Math.asinh(Math.tan(phi))-ECC*Math.atanh(ECC*Math.sin(phi)));
+    const xi=Math.atan2(taup,Math.cos(lam));
+    const eta=Math.asinh(Math.sin(lam)/Math.hypot(taup,Math.cos(lam)));
+    let x=xi,y=eta;
+    ALPHA.forEach((a,i)=>{const j=2*(i+1);x+=a*Math.sin(j*xi)*Math.cosh(j*eta);y+=a*Math.cos(j*xi)*Math.sinh(j*eta);});
+    return {zone,hemi:lat<0?"S":"N",east:500000+K*A*y,north:K*A*x+(lat<0?10000000:0)};
+  }
+  function fromUtm(zone,hemi,east,north) {
+    if(!Number.isInteger(zone)||zone<1||zone>60||east < -1500000 || east > 2500000||north<0||north>10000000) throw Error("Kontroller UTM-sone, øst og nord.");
+    const x=(north-(hemi==="S"?10000000:0))/(K*A),y=(east-500000)/(K*A);
+    let xi=x,eta=y;
+    BETA.forEach((b,i)=>{const j=2*(i+1);xi-=b*Math.sin(j*x)*Math.cosh(j*y);eta-=b*Math.cos(j*x)*Math.sinh(j*y);});
+    const taup=Math.sin(xi)/Math.hypot(Math.sinh(eta),Math.cos(xi));
+    let phi=Math.atan(taup);
+    for(let i=0;i<12;i++)phi=Math.atan(Math.sinh(Math.asinh(taup)+ECC*Math.atanh(ECC*Math.sin(phi))));
+    const lat=phi/RAD,lon=(zone*6-183)+Math.atan2(Math.sinh(eta),Math.cos(xi))/RAD;
+    if(lat < -80||lat > 84||Math.abs(lon)>180||Math.abs(lon-(zone*6-183))>15||(hemi==="N"&&lat<0)||(hemi==="S"&&lat>0)) throw Error("Kontroller UTM-verdiene og halvkulen.");
+    return {lat,lon};
+  }
+  function parseUtm(text) {
+    const m=text.trim().toUpperCase().replace(/^UTM\s*/,"").replace(/,/g,".").match(/^(\d{1,2})\s*([C-HJ-NP-X])\s+(-?\d{1,7}(?:\.\d+)?)\s+(\d{1,8}(?:\.\d+)?)$/);
+    if(!m) throw Error("UTM: angi sone, N/S eller breddegradsbelte, øst og nord.");
+    const band=m[2],hemi=band==="S"?"S":band==="N"?"N":band>="N"?"N":"S";
+    const zone=Number(m[1]),east=Number(m[3]),north=Number(m[4]);
+    const pos=fromUtm(zone,hemi,east,north);
+    if(!["N","S"].includes(band)){
+      const i="CDEFGHJKLMNPQRSTUVWX".indexOf(band),lo=-80+i*8,hi=band==="X"?84:lo+8;
+      if(pos.lat<lo-0.00002||pos.lat>hi+0.00002)throw Error("UTM-beltet stemmer ikke med nordverdien.");
+    }
+    return {...pos,utm:{zone,hemi,east,north}};
+  }
+  function parseDmm(text) {
+    const t=text.toUpperCase().replace(/Ø/g,"E").replace(/,/g,".").replace(/[°º′’'"]/g," ").replace(/\s+/g," ").trim();
+    let m=t.match(/^([NS])\s*(\d{1,2})\s+(\d{1,2}(?:\.\d+)?)\s*([EW])\s*(\d{1,3})\s+(\d{1,2}(?:\.\d+)?)$/);
+    if(!m){const q=t.match(/^(\d{1,2})\s+(\d{1,2}(?:\.\d+)?)\s*([NS])\s+(\d{1,3})\s+(\d{1,2}(?:\.\d+)?)\s*([EW])$/);if(q)m=[q[0],q[3],q[1],q[2],q[6],q[4],q[5]];}
+    if(!m)throw Error("Bruk grader og desimalminutter med N/S og E/W.");
+    const [,ns,d1,m1,ew,d2,m2]=m;
+    if(+m1>=60||+m2>=60||+d1>90||+d2>180)throw Error("Minutter må være under 60. Kontroller gradene.");
+    const lat=(+d1+ +m1/60)*(ns==="S"?-1:1),lon=(+d2+ +m2/60)*(ew==="W"?-1:1);
+    return {lat,lon,utm:toUtm(lat,lon)};
+  }
+  function fmtUtm(u){return u.zone+u.hemi+" "+Math.round(u.east)+" "+Math.round(u.north);}
+  function fmtDmm({lat,lon}){
+    function part(v,pos,neg,width){const whole=Math.round(Math.abs(v)*60000);return (v<0?neg:pos)+" "+String(Math.floor(whole/60000)).padStart(width,"0")+"° "+(whole%60000/1000).toFixed(3).padStart(6,"0")+"′";}
+    return part(lat,"N","S",2)+" "+part(lon,"E","W",3);
+  }
+  const COORD_IDS=["utmPosition","dmmPosition"];
+  let positionStamp="",lookupController=null,positionDirty=false;
+  function positionStatus(message){const e=$("#positionStatus");e.textContent=message;e.hidden=!message;}
+  function positionImported(){lookupController?.abort();lookupController=null;positionStamp=COORD_IDS.map(value).join("|");positionDirty=false;positionStatus("");}
+  function refreshFilledFields(){
+    $$("#missingHelicopterForm input:not([type=checkbox]),#missingHelicopterForm textarea").forEach(e=>e.classList.toggle("sar-filled",!!e.value.trim()));
+  }
+  function positionChanged(){updateReport();document.dispatchEvent(new Event("sar:changed"));}
+  function validLookup(pos,stamp,controller){
+    return !controller.signal.aborted&&$("#sarPlaceLookup").checked&&positionStamp===stamp&&!positionDirty&&!$("#placeName").readOnly&&!value("placeName");
+  }
+  async function lookupPlace(pos,stamp){
+    if(!$("#sarPlaceLookup").checked||value("placeName"))return;
+    lookupController?.abort();
+    const controller=new AbortController();lookupController=controller;
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    try{
+      positionStatus("Søker etter større stedsnavn …");
+      const params=new URLSearchParams({nord:pos.lat.toFixed(6),ost:pos.lon.toFixed(6),koordsys:"4326",radius:"5000",treffPerSide:"500"});
+      const candidates=[];
+      for(let side=1;side<=10;side++){
+        params.set("side",String(side));
+        const r=await fetch("https://api.kartverket.no/stedsnavn/v1/punkt?"+params,{signal:controller.signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+        if(!r.ok)throw Error("Oppslag feilet");
+        const data=await r.json(),rows=data.navn||[];
+        for(const item of rows){
+          const type=String(item.navneobjekttype||"").toLowerCase();
+          if(!/^(by|tettsted|tettstad|bydel|grend|bygd|bygdelag|tettbebyggelse|tettbebyggelseområde|bygdeby|bebygd område|forstad)$/i.test(type))continue;
+          const names=item.stedsnavn||[];
+          const name=(names.find(n=>n.skrivemåtestatus==="Vedtatt")||names[0])?.skrivemåte;
+          if(name&&Number.isFinite(item.meterFraPunkt))candidates.push({name,distance:item.meterFraPunkt});
+        }
+        if(rows.length<500||side*500>=Number(data.metadata?.totaltAntallTreff||Infinity))break;
+      }
+      if(!validLookup(pos,stamp,controller))return;
+      candidates.sort((a,b)=>a.distance-b.distance);
+      if(!candidates.length){positionStatus("Ingen større stedsnavn innen 5 km. Skriv område manuelt.");return;}
+      $("#placeName").value=candidates[0].name;
+      positionStatus("Forslag fra Kartverket – kontroller stedsnavnet.");
+      positionChanged();
+    }catch(e){
+      if(positionStamp===stamp&&!positionDirty&&!value("placeName")&&lookupController===controller)positionStatus("Stedsnavnoppslag ikke tilgjengelig. Skriv område manuelt.");
+    }finally{clearTimeout(timeout);}
+  }
+  function commitPosition(id){
+    if(!COORD_IDS.includes(id)||!positionDirty)return;
+    const source=$("#"+id);
+    if(source.readOnly)return;
+    positionDirty=false;
+    if(!source.value.trim()){positionImported();positionChanged();return;}
+    try{
+      const pos=id==="utmPosition"?parseUtm(source.value):parseDmm(source.value);
+      $("#utmPosition").value=fmtUtm(pos.utm);$("#dmmPosition").value=fmtDmm(pos);
+      positionStamp=COORD_IDS.map(value).join("|");
+      positionStatus("");
+      positionChanged();
+      lookupPlace(pos,positionStamp);
+    }catch(e){positionStatus(e.message);positionChanged();}
+  }
+  function setupPosition(){
+    for(const id of COORD_IDS){
+      const source=$("#"+id);
+      source.addEventListener("input",()=>{
+        lookupController?.abort();
+        positionDirty=true;
+        $("#"+COORD_IDS.find(x=>x!==id)).value="";
+        $("#placeName").value="";
+        positionStatus("Konverteres når du går ut av feltet eller trykker Enter.");
+        positionChanged();
+      });
+      source.addEventListener("blur",()=>commitPosition(id));
+      source.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();commitPosition(id);source.blur();}});
+    }
+    $("#placeName").addEventListener("input",()=>{lookupController?.abort();positionStatus("");});
+    $("#sarPlaceLookup").addEventListener("change",()=>{
+      if(!$("#sarPlaceLookup").checked){lookupController?.abort();positionStatus("");return;}
+      if(!value("placeName")&&!$("#placeName").readOnly&&value("utmPosition")&&value("dmmPosition")){
+        try{lookupPlace(parseUtm(value("utmPosition")),positionStamp);}catch{}
+      }
+    });
+  }
+
+  // Samarbeidsadapter: kun data som faktisk hører sammen deler revisjon.
+  // POB og PAX, posisjon, ATCC og avslutningsgrunn er atomiske grupper.
+  const ITEM_TEXT = { k5: "atccDescription", d3: "closureReason",
+    d4: "deviationNumber", h3: "note:h3" };
+  const TEXT_KEY = { atccDescription: "item:k5", closureReason: "item:d3",
+    deviationNumber: "item:d4", otherContactResource: "sub:k6:3",
+    eltDescription: "answer:elt", trackingDescription: "answer:tracking" };
   function sharedKey(el) {
     if (!el?.closest?.('#missingHelicopterForm')) return null;
-    if (el.closest('#traineeContainer')) return 'pax';
+    if (Object.hasOwn(CONTACT_IDS,el.id)) return null;
+    if (["utmPosition","dmmPosition","placeName"].includes(el.id)) return 'position';
+    if (el.closest('#traineeContainer') || el.matches('[data-pob]')) return 'crew';
     if (el.closest('#otherTgContainer')) return 'talkgroups';
-    if (el.matches('[data-pob]')) return 'pob';
     if (el.matches('[data-criterion]')) return 'criterion';
-    if (el.matches('[data-check],[data-sub],[data-answer]') || ['closureReason','deviationNumber','otherContactResource'].includes(el.id)) return 'checklist';
-    if (el.matches('input:not([type=checkbox]),textarea')) return el.id ? 'field:'+el.id : el.dataset.note ? 'note:'+el.dataset.note : null;
+    if (el.dataset.check) return 'item:'+el.dataset.check;
+    if (el.dataset.sub) return 'sub:'+el.dataset.sub;
+    if (el.dataset.answer) return el.dataset.answer==='atcc'?'item:k5':'answer:'+el.dataset.answer;
+    if (Object.hasOwn(TEXT_KEY,el.id)) return TEXT_KEY[el.id];
+    if (el.dataset.note==='h3') return 'item:h3';
+    if (el.matches('input:not([type=checkbox]),textarea')) return el.id ? 'field:'+el.id : null;
     return null;
   }
+  function eventGroup(key) {
+    if(key==='answer:atcc')return 'item:k5';
+    if(key.startsWith('i:'))return 'item:'+key.slice(2);
+    if(key.startsWith('s:'))return 'sub:'+key.slice(2);
+    return key;
+  }
+  function groupEvents(key) {
+    return state.events.filter(e=>eventGroup(e.key)===key);
+  }
+  function itemText(id) {
+    const field=ITEM_TEXT[id];
+    return field==='note:h3'?getNote('h3'):field?value(field):'';
+  }
   function exportShared() {
-    const result = {pob:state.pob,criterion:state.criterion,
-      pax: $$('.pax-row').map(r=>[$('.pax-name',r).value,$('.pax-phone',r).value]),
-      talkgroups: $$('.other-tg-input').map(e=>e.value).filter(Boolean),
-      checklist:{checked:state.checked,sub:state.sub,answers:state.answers,events:state.events,nextEventId:state.nextEventId,
-        closureReason:value('closureReason'),deviationNumber:value('deviationNumber'),otherContactResource:value('otherContactResource')}};
-    $$('#missingHelicopterForm input,#missingHelicopterForm textarea').forEach(e=>{const k=sharedKey(e);if(k?.startsWith('field:')||k?.startsWith('note:'))result[k]=e.value;});
+    const pax=$$('.pax-row').map(r=>[$('.pax-name',r).value,$('.pax-phone',r).value]);
+    const expected=Math.max(0,(state.pob??3)-3);
+    // Omit surplus empty rows even while one is focused; these are only local UI.
+    for(let i=pax.length-1;i>=0&&pax.length>expected;i--)if(pax[i].every(v=>!v.trim()))pax.splice(i,1);
+    const result = {crew:{pob:state.pob,pax},
+      criterion:[...state.criterion].sort(),position:{utmPosition:value("utmPosition"),dmmPosition:value("dmmPosition"),placeName:value("placeName")},
+      talkgroups:$$('.other-tg-input').map(e=>e.value).filter(v=>v.trim())};
+    for(const [id,item] of ITEM_MAP){
+      const key='item:'+id;
+      result[key]={checked:!!state.checked[id],answer:id==='k5'?state.answers.atcc:null,text:itemText(id),events:groupEvents(key)};
+      for(let n=0;n<(item.subs?.length||0);n++){
+        const sub=id+':'+n,k='sub:'+sub;
+        result[k]={checked:!!state.sub[sub],text:sub==='k6:3'?value('otherContactResource'):'',events:groupEvents(k)};
+      }
+    }
+    for(const name of ['elt','tracking']){
+      const key='answer:'+name;
+      result[key]={answer:state.answers[name],text:value(name+'Description'),events:groupEvents(key)};
+    }
+    $$('#missingHelicopterForm input,#missingHelicopterForm textarea').forEach(e=>{const k=sharedKey(e);if(k?.startsWith('field:'))result[k]=e.value;});
     return JSON.parse(JSON.stringify(result));
   }
   function importShared(data) {
-    for(const [k,v] of Object.entries(data)) {
-      if(k.startsWith('field:')) {const e=document.getElementById(k.slice(6));if(e)e.value=v;}
-      if(k.startsWith('note:')) {const e=$$('[data-note]').find(e=>e.dataset.note===k.slice(5));if(e)e.value=v;}
+    function put(id,v){const el=document.getElementById(id);if(el&&el.value!==v)el.value=v;}
+    function putEvents(key,events){
+      state.events=state.events.filter(e=>eventGroup(e.key)!==key);
+      state.events.push(...events.map(e=>({...e,time:new Date(e.time)})));
     }
-    if('pob' in data)state.pob=data.pob;
+    for(const [k,v] of Object.entries(data)) {
+      if(k.startsWith('field:'))put(k.slice(6),v);
+      if(k.startsWith('item:')){
+        const id=k.slice(5);state.checked[id]=v.checked;
+        if(id==='k5')state.answers.atcc=v.answer;
+        if(ITEM_TEXT[id]==='note:h3'){const el=$('[data-note="h3"]');if(el&&el.value!==v.text)el.value=v.text;}
+        else if(ITEM_TEXT[id])put(ITEM_TEXT[id],v.text);
+        putEvents(k,v.events);
+      }
+      if(k.startsWith('sub:')){
+        const id=k.slice(4);state.sub[id]=v.checked;
+        if(id==='k6:3')put('otherContactResource',v.text);
+        putEvents(k,v.events);
+      }
+      if(k.startsWith('answer:')){
+        const id=k.slice(7);state.answers[id]=v.answer;put(id+'Description',v.text);putEvents(k,v.events);
+      }
+    }
+    if(data.position){for(const id of ["utmPosition","dmmPosition","placeName"])put(id,data.position[id]);positionImported();}
     if('criterion' in data)state.criterion=data.criterion;
-    if('pax' in data){const c=$('#traineeContainer');c.replaceChildren();for(const [name,phone] of data.pax){const r=createPaxRow();$('.pax-name',r).value=name;$('.pax-phone',r).value=phone;c.append(r);}}
-    if('talkgroups' in data){const c=$('#otherTgContainer');c.replaceChildren();for(const v of data.talkgroups){const e=createOtherTgField();e.value=v;c.append(e);}}
-    if(data.checklist){const c=data.checklist;state.checked=c.checked;state.sub=c.sub;state.answers=c.answers;state.events=c.events.map(e=>({...e,time:new Date(e.time)}));state.nextEventId=c.nextEventId;for(const id of ['closureReason','deviationNumber','otherContactResource']){const e=document.getElementById(id);if(e)e.value=c[id]||'';}}
-    refreshPob();refreshCriteria();maintainPax();maintainOtherTg();updateCrewRoles();refreshChecklist();$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
+    if(data.crew){
+      state.pob=data.crew.pob;
+      const c=$('#traineeContainer'),rows=$$('.pax-row',c);
+      // Preserve existing elements and focus wherever possible.
+      for(let i=0;i<data.crew.pax.length;i++){
+        const row=rows[i]||createPaxRow(),[name,phone]=data.crew.pax[i];
+        if(!rows[i])c.append(row);
+        if($('.pax-name',row).value!==name)$('.pax-name',row).value=name;
+        if($('.pax-phone',row).value!==phone)$('.pax-phone',row).value=phone;
+      }
+      rows.slice(data.crew.pax.length).forEach(r=>r.remove());
+      maintainPax();refreshPob();
+    }
+    if('talkgroups' in data){
+      const c=$('#otherTgContainer'),inputs=$$('.other-tg-input',c);
+      data.talkgroups.forEach((v,i)=>{const e=inputs[i]||createOtherTgField();if(!inputs[i])c.append(e);if(e.value!==v)e.value=v;});
+      inputs.slice(data.talkgroups.length).forEach(e=>e.remove());
+      maintainOtherTg();
+    }
+    if('criterion' in data)refreshCriteria();
+    if('field:registration' in data)updateCrewRoles();
+    refreshChecklist();$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
   }
-  window.OpsixSAR = {exportShared,importShared,sharedKey,reset:()=>resetAll(true)};
+  function sharedLabel(key){
+    if(key.startsWith('item:'))return ITEM_MAP.get(key.slice(5))?.title||key;
+    if(key.startsWith('sub:')){const [,id,n]=key.split(':');return ITEM_MAP.get(id)?.subs?.[Number(n)]||key;}
+    if(key.startsWith('answer:'))return ANSWER_TITLES[key.slice(7)]||key;
+    if(key==='crew')return 'POB / PAX';
+    if(key==='position')return 'Posisjon';
+    if(key==='criterion')return 'Utløsende kriterium';
+    if(key==='talkgroups')return 'Andre talegrupper';
+    const id=key.slice(6),el=document.getElementById(id);
+    return el?.getAttribute('aria-label')||document.querySelector('label[for="'+id+'"]')?.textContent.trim()||id;
+  }
+  window.OpsixSAR = {exportShared,importShared,sharedKey,sharedLabel,
+    reset:()=>resetAll(true),commitPosition:()=>commitPosition(document.activeElement?.id)};
 
   function initialize() {
     if (
@@ -2637,6 +2777,7 @@ function addCollapseControl(row, main, item) {
       setupPob();
       setupCriteria();
       setupFormEvents();
+      setupPosition();
       setupChecklistEvents();
       setupButtons();
 
@@ -2645,7 +2786,7 @@ function addCollapseControl(row, main, item) {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.0.0-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.2-beta initialisert."
       );
 
     } catch (error) {
@@ -2665,6 +2806,7 @@ function addCollapseControl(row, main, item) {
       const status = $("#reportStatus");
 
       if (status) {
+        status.hidden = false;
         status.textContent =
           "Feil ved oppstart – kontroller konsollen";
       }
