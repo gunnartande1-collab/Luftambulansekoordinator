@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
-const VERSION='4.1.2-beta', DAY=86400000;
+const VERSION='4.1.3-beta', DAY=86400000;
 
 const origins=['https://gunnartande1-collab.github.io'];
 
