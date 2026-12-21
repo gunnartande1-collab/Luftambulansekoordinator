@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.4-beta
+   JAVASCRIPT 4.1.5-beta
    ============================================================ */
 
 (() => {
@@ -25,8 +25,6 @@
     events: [],
   };
 
-  // Folding is a local display preference, never a shared field or a lock.
-  const phaseFoldState = new Map();
 
   let lastCopiedReport = null;
   let lastCopiedTime = null;
@@ -123,11 +121,15 @@
         {
           id: "h1",
           title: "Iverksett SAR-varsling og sett tiltak i AMIS",
+          report: "Iverksatt SAR-varsling og satt tiltak i AMIS",
+          timed: true,
           extra: "sar"
         },
         {
           id: "h2",
           title: "Varsle nærmeste LA-ressurser i RW til savnet helikopter",
+          report: "Varslet nærmeste LA-ressurser i RW til savnet helikopter",
+          timed: true,
           bullets: [
             "Flight following i LA SØR-ØST1",
             "Oppdraget i aktuell SAR-TG"
@@ -936,8 +938,8 @@ function anyContact() {
   return [0,1,2,3].some(n => Boolean(state.sub["k6:"+n]));
 }
 function mainChecked(id) {
-  return Boolean(state.checked[id]) ||
-    (id==="h1"&&sarAnswered()) || (id==="k6"&&anyContact());
+  // SAR requires a deliberate manual check, independent of each answer.
+  return Boolean(state.checked[id]) || (id==="k6"&&anyContact());
 }
 function phaseComplete(id) {
   if (id==="criterion") return state.criterion.length>0;
@@ -952,49 +954,13 @@ function phaseComplete(id) {
     return true;
   });
 }
-function phaseFoldEligible(id) {
-  if(!phaseComplete(id))return false;
-  if(id==="criterion"&&state.criterion.includes(3)&&!value("observations"))return false;
-  if(id==="kontakt"&&state.answers.atcc==="Ja"&&!value("atccDescription"))return false;
-  if(id==="havari"&&["elt","tracking"].some(k=>state.answers[k]==="Ja"&&!value(k+"Description")))return false;
-  return true;
-}
-function refreshPhaseFolding() {
+function refreshPhaseCompletion() {
   const sections=[["criterion",$("#phase-criterion")],...PHASES.map(p=>[p.id,$("#phase-"+p.id)?.closest("details")])];
   for(const [id,section] of sections){
-    if(!section)continue;
-    const complete=phaseComplete(id),eligible=phaseFoldEligible(id);
-    section.classList.toggle("sar-phase-complete",complete);
-    const previous=phaseFoldState.get(id)||{eligible:false,pending:false,autoClosed:false};
-    if(!eligible){
-      if(previous.autoClosed&&!section.open)section.open=true;
-      previous.pending=false;previous.autoClosed=false;
-    }else if(!previous.eligible)previous.pending=true;
-    previous.eligible=eligible;
-    if(eligible&&previous.pending){
-      const active=document.activeElement;
-      const inside=active&&section.contains(active);
-      // Criteria and contact sources are multi-select: finish the whole group
-      // before folding, rather than hiding choices after the first answer.
-      const editing=active?.matches?.('textarea,input:not([type="checkbox"])')||(inside&&(id==="criterion"||active.closest?.('[data-row="k6"]')));
-      if(!editing){
-        if(section.open){
-          if(inside)section.querySelector("summary")?.focus({preventScroll:true});
-          section.open=false;previous.autoClosed=true;
-        }
-        previous.pending=false;
-      }
-    }
-    phaseFoldState.set(id,previous);
+    // Update the green title only; never change details.open or move focus.
+    // Native summary activation (mouse / Enter / Space) is the sole toggle.
+    if(section)section.classList.toggle("sar-phase-complete",phaseComplete(id));
   }
-}
-function setupPhaseFolding() {
-  $("#missingHelicopterForm")?.addEventListener("focusout",event=>{
-    const section=event.target.closest?.("details.sh-phase");
-    if(section&&event.relatedTarget&&section.contains(event.relatedTarget))return;
-    // Let the next focus actually settle before treating a group as left.
-    setTimeout(refreshPhaseFolding,0);
-  });
 }
 
   /* ==========================================================
@@ -1986,7 +1952,7 @@ function setupPhaseFolding() {
       "Avgangstid: " + formatTimeInput(value("departureTime")),
       "ETA landing: " + formatTimeInput(value("etaTime")),
       separator,
-      "CREWMANIFEST",
+      "CREW MANIFEST",
       personLine("Pilot", "pilotName", "pilotPhone"),
       personLine(police ? "PCM" : "HCM", "rescuerName", "rescuerPhone"),
       personLine(police ? "PCM" : "Lege", "doctorName", "doctorPhone"),
@@ -2000,7 +1966,7 @@ function setupPhaseFolding() {
     // Global time order, including later changes of SAR answers.
     const events=[...state.events].sort((a,b)=>a.time.getTime()-b.time.getTime()||a.id.localeCompare(b.id));
     for(const event of events){
-      if(["i:v1","i:v2"].includes(event.key))continue;
+      if(["i:v1","i:v2","i:h7"].includes(event.key))continue;
       if(event.key.startsWith("answer:")){
         lines.push(clock(event.time)+" - "+event.title+(event.note?". "+event.note:""));
         continue;
@@ -2018,11 +1984,11 @@ function setupPhaseFolding() {
     const completed={
       k6:"Kontaktet aktuelle kilder som kan ha informasjon",
       h1:"Iverksatt SAR-varsling og satt tiltak i AMIS",
-      h2:"Varslet nærmeste LA-ressurser i RW til savnet helikopter",
-      h7:"Ført fortløpende i AMIS og oppdatert ressurser og HRS i SAR-TG"
+      h2:"Varslet nærmeste LA-ressurser i RW til savnet helikopter"
     };
     for(const [id,title] of Object.entries(completed)){
       if(id==="k6"&&anyContact())continue; // individual timed contacts already listed
+      if(eventsFor(mainEventKey(id)).length)continue; // new timestamps already logged
       if(mainChecked(id))lines.push("Ikke tidsfestet: "+title);
     }
     if(state.checked.d4||value("deviationNumber"))lines.push("Avviksnummer: "+(value("deviationNumber")||"Ikke angitt"));
@@ -2085,7 +2051,7 @@ function setupPhaseFolding() {
 
     try {
       refreshFilledFields();
-      refreshPhaseFolding();
+      refreshPhaseCompletion();
       const next=generateReport();
       if(output.value!==next){
         const top=output.scrollTop,left=output.scrollLeft;
@@ -2270,8 +2236,6 @@ function setupPhaseFolding() {
     $$(".sh-phase").forEach(phase => {
       phase.open = true;
     });
-
-    phaseFoldState.clear();
 
     updateReport();
 
@@ -2758,7 +2722,6 @@ function setupPhaseFolding() {
       setupFormEvents();
       setupPosition();
       setupChecklistEvents();
-      setupPhaseFolding();
       setupButtons();
 
       updateCrewRoles();
@@ -2766,7 +2729,7 @@ function setupPhaseFolding() {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.4-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.5-beta initialisert."
       );
 
     } catch (error) {

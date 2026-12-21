@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Savnet helikopter | OPSIX</title>
 
-<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.4-beta">
+<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.5-beta">
 
-<script src="savnet-helikopter.js?v=4.1.4-beta" defer></script>
+<script src="savnet-helikopter.js?v=4.1.5-beta" defer></script>
 
-<script src="samarbeid.js?v=4.1.4-beta" defer></script>
+<script src="samarbeid.js?v=4.1.5-beta" defer></script>
 </head>
 
 <body class="savnet-side">
@@ -64,7 +64,7 @@
         </select>
 
         <div id="sarRecovery" class="sar-recovery" hidden></div>
-        <p class="sar-version">Versjon 4.1.4-beta</p>
+        <p class="sar-version">Versjon 4.1.5-beta</p>
 
       </div>
 
@@ -122,20 +122,20 @@
           <h2>2. Posisjon</h2>
 
           <div class="sh-field">
-            <label for="utmPosition">UTM (WGS84)</label>
-            <input id="utmPosition" type="text" placeholder="Ø 5 958 66, N 66 450 92 UTM32N" aria-describedby="positionStatus">
+            <label for="utmPosition">UTM</label>
+            <input id="utmPosition" type="text" aria-describedby="positionStatus">
           </div>
 
           <div class="sh-field sh-mt">
             <label for="dmmPosition">
               Grader og desimalminutter
             </label>
-            <input id="dmmPosition" type="text" placeholder="59° 55.926' N 10° 42.920' Ø" aria-describedby="positionStatus">
+            <input id="dmmPosition" type="text" aria-describedby="positionStatus">
           </div>
 
           <div class="sh-field sh-mt">
             <label for="placeName">Stedsnavn og kommune</label>
-            <input id="placeName" type="text" aria-describedby="positionStatus" placeholder="Stedsnavn / kommune eller Google Maps-koordinater">
+            <input id="placeName" type="text" aria-describedby="positionStatus">
             <p id="positionStatus" class="sh-info sar-position-status" role="status"></p>
           </div>
 
@@ -146,32 +146,6 @@
         <section class="sh-section">
 
           <h2>3. Crew manifest</h2>
-
-          <div class="sh-field">
-
-            <label id="pobLabel">
-              POB – totalt antall personer om bord
-            </label>
-
-            <div id="pobChips" class="sh-chips"
-              role="group" aria-labelledby="pobLabel">
-
-              <button type="button" data-pob="1">1</button>
-              <button type="button" data-pob="2">2</button>
-              <button type="button" data-pob="3">3</button>
-              <button type="button" data-pob="4">4</button>
-              <button type="button" data-pob="5">5</button>
-              <button type="button" data-pob="6">6</button>
-              <button type="button" data-pob="7">7</button>
-              <button type="button" data-pob="8">8</button>
-              <button type="button" data-pob="9">9</button>
-              <button type="button" data-pob="10">10</button>
-
-            </div>
-
-
-
-          </div>
 
           <div class="sh-grid-3">
 
@@ -198,6 +172,31 @@
             <div class="sh-field"><label for="aircraftSat">Satellitt</label><input id="aircraftSat" type="tel" readonly placeholder="Ikke registrert"></div>
             <div class="sh-field"><label for="aircraftSatHandheld">Satellitt håndholdt</label><input id="aircraftSatHandheld" type="tel" readonly placeholder="Ikke registrert"></div>
           </div>
+
+          <div class="sh-field sh-mt">
+
+            <label id="pobLabel">
+              POB – totalt antall personer om bord
+            </label>
+
+            <div id="pobChips" class="sh-chips"
+              role="group" aria-labelledby="pobLabel">
+
+              <button type="button" data-pob="1">1</button>
+              <button type="button" data-pob="2">2</button>
+              <button type="button" data-pob="3">3</button>
+              <button type="button" data-pob="4">4</button>
+              <button type="button" data-pob="5">5</button>
+              <button type="button" data-pob="6">6</button>
+              <button type="button" data-pob="7">7</button>
+              <button type="button" data-pob="8">8</button>
+              <button type="button" data-pob="9">9</button>
+              <button type="button" data-pob="10">10</button>
+
+            </div>
+
+          </div>
+
           <div class="sh-crew-list">
 
             <div class="sh-person">

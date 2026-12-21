@@ -1963,7 +1963,7 @@ body.savnet-side .sh-feedback {
   -webkit-text-fill-color: #17212b;
 }
 
-/* 4.1.4: compact header and stable space for connection notices. */
+/* 4.1.5: compact header and stable space for connection notices. */
 .savnet-side .sar-header { min-height: 48px; padding-block: 3px; }
 html body.savnet-side .app-shell { padding-top: 3px; }
 .savnet-side .sar-phase-complete > summary.sh-phase-heading { color: var(--sh-green); }
