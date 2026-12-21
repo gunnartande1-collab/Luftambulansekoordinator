@@ -61,7 +61,7 @@ const $=s=>document.querySelector(s);
         </button>
 
         <p class="sar-start-info">
-          Testversjon 4.1.3 Beta.
+          Testversjon 4.1.4 Beta.
           Kun fiktive opplysninger.
           Ikke godkjent for operativ bruk.
         </p>
@@ -416,7 +416,7 @@ function handleEnded(){
 }
 function endAction(){
   if(ending||(!session&&!local))return;
-  const message='Vil du tømme og avslutte savnet helikopter? Kontroller at siste rapport er kopiert til AMIS og dokumentasjonen er ferdig.';
+  const message='Vil du avslutte savnet helikopter? Skjemaet tømmes etter bekreftet avslutning. Kontroller at siste rapport er kopiert til AMIS og dokumentasjonen er ferdig.';
   if(!session){if(confirm(message))clear();return;}
   if(session.role!=='LA1'||!ready||dirty()){flush();return;}
   if(Object.values(locks).some(r=>r==='LA2')){status('LA2 redigerer. Vent til redigeringen er ferdig.');return;}

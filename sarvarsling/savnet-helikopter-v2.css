@@ -1887,9 +1887,9 @@ body.savnet-side .sh-feedback {
   .savnet-side .sar-header .sar-collaboration-bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
-/* 4.1.3 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
+/* 4.1.4 Beta: avslutningsknapp pÃ¥ samme rad som tilbakemelding. */
 .savnet-side .sh-end {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 .savnet-side .sh-end:disabled {
   cursor: not-allowed;
@@ -1936,9 +1936,9 @@ body.savnet-side .sh-feedback {
 .savnet-side .sar-session-notice {
   /* Stable space independent of the arrival of acknowledgements. */
   box-sizing: border-box;
-  height: 36px;
-  margin: 0 12px 4px;
-  padding: 4px 10px;
+  height: 24px;
+  margin: 0 12px 0;
+  padding: 2px 10px;
   overflow: auto;
   line-height: 1.3;
 }
@@ -1958,7 +1958,24 @@ body.savnet-side .sh-feedback {
   -webkit-text-fill-color: #17212b;
 }
 .savnet-side #missingHelicopterForm .sh-sar-description textarea.sar-filled:not(.sar-remote-editing) {
-  background: #526a84;
-  color: #fff;
-  -webkit-text-fill-color: #fff;
+  background: #fff;
+  color: #17212b;
+  -webkit-text-fill-color: #17212b;
+}
+
+/* 4.1.4: compact header and stable space for connection notices. */
+.savnet-side .sar-header { min-height: 48px; padding-block: 3px; }
+html body.savnet-side .app-shell { padding-top: 3px; }
+.savnet-side .sar-phase-complete > summary.sh-phase-heading { color: var(--sh-green); }
+.savnet-side #missingHelicopterForm .sh-sar-description textarea:not(.sar-remote-editing) {
+  background: #fff;
+  color: #17212b;
+  -webkit-text-fill-color: #17212b;
+}
+.savnet-side .sh-report-actions .sh-end,
+.savnet-side .sh-report-actions .sh-feedback {
+  min-width: 0;
+  font-size: 11px;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
 }

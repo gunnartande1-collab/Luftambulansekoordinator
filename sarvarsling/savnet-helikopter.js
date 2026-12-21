@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.3-beta
+   JAVASCRIPT 4.1.4-beta
    ============================================================ */
 
 (() => {
@@ -25,9 +25,8 @@
     events: [],
   };
 
-  const COLLAPSIBLE_ITEMS = new Set([
-    "v1", "k5", "h1", "h2"
-  ]);
+  // Folding is a local display preference, never a shared field or a lock.
+  const phaseFoldState = new Map();
 
   let lastCopiedReport = null;
   let lastCopiedTime = null;
@@ -817,37 +816,7 @@
       );
     });
 
-    const status = $("#pobStatus");
 
-    if (!status) return;
-
-    status.classList.remove("is-warning");
-
-    if (state.pob === null) {
-      status.textContent = rows.length
-        ? "POB ikke valgt – registrerte PAX er beholdt."
-        : "Velg POB";
-
-      if (rows.length) {
-        status.classList.add("is-warning");
-      }
-
-    } else if (state.pob < 3) {
-      status.textContent =
-        "POB under 3 – kontroller faktisk besetning.";
-
-      status.classList.add("is-warning");
-
-    } else if (rows.length > expectedPax) {
-      status.textContent =
-        "POB og PAX avviker. Registrerte opplysninger er beholdt.";
-
-      status.classList.add("is-warning");
-
-    } else {
-      status.textContent =
-        "3 crew + " + expectedPax + " PAX";
-    }
   }
 
   /* ==========================================================
@@ -963,118 +932,70 @@
 function sarAnswered() {
   return ["Ja","Nei"].includes(state.answers.elt)&&["Ja","Nei"].includes(state.answers.tracking);
 }
-function mainChecked(id) {
-  return Boolean(state.checked[id])||(id==="h1"&&sarAnswered());
+function anyContact() {
+  return [0,1,2,3].some(n => Boolean(state.sub["k6:"+n]));
 }
-function canCollapseItem(id) {
-  if (id === "k6") {
-    return false;
-  }
-
-  if (!mainChecked(id)) {
-    return false;
-  }
-
-  if (id === "k5") {
-    return ["Ja","Nei"].includes(state.answers.atcc);
-  }
-
-  if (id === "h1") {
-    return sarAnswered();
-  }
-
+function mainChecked(id) {
+  return Boolean(state.checked[id]) ||
+    (id==="h1"&&sarAnswered()) || (id==="k6"&&anyContact());
+}
+function phaseComplete(id) {
+  if (id==="criterion") return state.criterion.length>0;
+  const phase=PHASES.find(p=>p.id===id);
+  if(!phase)return false;
+  return phase.items.every(item=>{
+    if(!mainChecked(item.id))return false;
+    if(item.id==="k5")return ["Ja","Nei"].includes(state.answers.atcc);
+    if(item.id==="h1")return sarAnswered();
+    if(item.id==="d3")return Boolean(value("closureReason"));
+    if(item.id==="d4")return Boolean(value("deviationNumber"));
+    return true;
+  });
+}
+function phaseFoldEligible(id) {
+  if(!phaseComplete(id))return false;
+  if(id==="criterion"&&state.criterion.includes(3)&&!value("observations"))return false;
+  if(id==="kontakt"&&state.answers.atcc==="Ja"&&!value("atccDescription"))return false;
+  if(id==="havari"&&["elt","tracking"].some(k=>state.answers[k]==="Ja"&&!value(k+"Description")))return false;
   return true;
 }
-  function setCollapsed(row, collapsed) {
-    if (!row) return;
-
-     if (
-  collapsed &&
-  ["k5", "k6", "h1"].includes(row.dataset.row) &&
-  !canCollapseItem(row.dataset.row)
-) {
-  return;
-}
-
-    const button = $(".sar-collapse", row);
-    const content = $(".sar-collapsible-content", row);
-
-    if (!button || !content) return;
-
-    content.hidden = collapsed;
-
-    row.classList.toggle(
-      "is-collapsed",
-      collapsed
-    );
-
-    button.setAttribute(
-      "aria-expanded",
-      String(!collapsed)
-    );
-
-    button.setAttribute(
-      "aria-label",
-      collapsed ? "Vis underpunkter" : "Skjul underpunkter"
-    );
-
-    button.title = collapsed
-      ? "Vis underpunkter"
-      : "Skjul underpunkter";
-  }
-
-function addCollapseControl(row, main, item) {
-  if (!COLLAPSIBLE_ITEMS.has(item.id)) return;
-  if (item.id === "k6") return;
-
-    const content = make(
-      "div",
-      "sar-collapsible-content"
-    );
-
-    content.id = "details-" + item.id;
-
-    Array.from(row.children).forEach(child => {
-      if (child !== main) {
-        content.appendChild(child);
+function refreshPhaseFolding() {
+  const sections=[["criterion",$("#phase-criterion")],...PHASES.map(p=>[p.id,$("#phase-"+p.id)?.closest("details")])];
+  for(const [id,section] of sections){
+    if(!section)continue;
+    const complete=phaseComplete(id),eligible=phaseFoldEligible(id);
+    section.classList.toggle("sar-phase-complete",complete);
+    const previous=phaseFoldState.get(id)||{eligible:false,pending:false,autoClosed:false};
+    if(!eligible){
+      if(previous.autoClosed&&!section.open)section.open=true;
+      previous.pending=false;previous.autoClosed=false;
+    }else if(!previous.eligible)previous.pending=true;
+    previous.eligible=eligible;
+    if(eligible&&previous.pending){
+      const active=document.activeElement;
+      const inside=active&&section.contains(active);
+      // Criteria and contact sources are multi-select: finish the whole group
+      // before folding, rather than hiding choices after the first answer.
+      const editing=active?.matches?.('textarea,input:not([type="checkbox"])')||(inside&&(id==="criterion"||active.closest?.('[data-row="k6"]')));
+      if(!editing){
+        if(section.open){
+          if(inside)section.querySelector("summary")?.focus({preventScroll:true});
+          section.open=false;previous.autoClosed=true;
+        }
+        previous.pending=false;
       }
-    });
-
-    row.appendChild(content);
-
-    const button = make(
-      "button",
-      "sar-collapse"
-    );
-
-    button.type = "button";
-
-    button.setAttribute(
-      "aria-controls",
-      content.id
-    );
-
-    button.setAttribute(
-      "aria-expanded",
-      "true"
-    );
-
-    button.setAttribute(
-      "aria-label",
-      "Skjul underpunkter"
-    );
-
-    button.title = "Skjul underpunkter";
-
-    button.addEventListener("click", () => {
-      const expanded =
-        button.getAttribute("aria-expanded") === "true";
-
-      setCollapsed(row, expanded);
-    });
-
-    main.appendChild(button);
+    }
+    phaseFoldState.set(id,previous);
   }
+}
+function setupPhaseFolding() {
+  $("#missingHelicopterForm")?.addEventListener("focusout",event=>{
+    const section=event.target.closest?.("details.sh-phase");
+    if(section&&event.relatedTarget&&section.contains(event.relatedTarget))return;
+    // Let the next focus actually settle before treating a group as left.
+    setTimeout(refreshPhaseFolding,0);
+  });
+}
 
   /* ==========================================================
      13. BYGG SJEKKLISTER
@@ -1313,10 +1234,6 @@ function addCollapseControl(row, main, item) {
       closure.append(label, input);
       row.appendChild(closure);
     }
-
-    /* KOLLAPS */
-
-    addCollapseControl(row, main, item);
 
     return row;
   }
@@ -1599,11 +1516,7 @@ function addCollapseControl(row, main, item) {
       }
     }
 
-    /*
-      Hovedpunktet k6 fullføres manuelt.
-      Én kontaktet kilde skal ikke automatisk
-      fullføre eller kollapse hele punktet.
-    */
+    // Main k6 is derived from the subpoints; no extra shared write or lock.
 
     refreshChecklist();
     updateReport();
@@ -1625,7 +1538,7 @@ function addCollapseControl(row, main, item) {
     const description = answerDescription(key);
     // Keep the former answer and its notes exactly as recorded.
     const latest = eventsFor(eventKey).at(-1);
-    if (latest && previous && (key!=="atcc"||previous==="Ja")) latest.note = description?.value.trim() || "";
+    if (latest && previous && (previous==="Ja" || description?.value.trim())) latest.note = description?.value.trim() || "";
     if (key === "atcc") {
       state.checked.k5 = true;
       removeEventsFor(mainEventKey("k5"));
@@ -1690,6 +1603,13 @@ function addCollapseControl(row, main, item) {
      ========================================================== */
 
   function setupChecklistEvents() {
+    document.addEventListener("keydown", event => {
+      const target=event.target;
+      if(event.key!=="Enter"||event.repeat||event.isComposing||!target.matches?.('#missingHelicopterForm input[type="checkbox"]'))return;
+      event.preventDefault();
+      if(!target.disabled&&!target.readOnly)target.click();
+    });
+
     document.addEventListener("change", event => {
       const target = event.target;
 
@@ -1742,7 +1662,7 @@ function addCollapseControl(row, main, item) {
         if (!row) return;
 
         const checked = mainChecked(item.id);
-        const hasContact = item.id==="k6" && Object.entries(state.sub).some(([key,active])=>key.startsWith("k6:")&&active);
+        
 
         const checkbox = $(
           `[data-check="${item.id}"]`,
@@ -1755,14 +1675,9 @@ function addCollapseControl(row, main, item) {
 
         row.classList.toggle(
           "is-done",
-          checked || hasContact
+          checked
         );
 
-        // Keep the page stable: collapse only on a deliberate arrow click,
-        // never as a side effect of local or remote checkboxes / answers.
-        if (["k5","h1"].includes(item.id) && row.classList.contains("is-collapsed") && !canCollapseItem(item.id)) {
-          setCollapsed(row,false);
-        }
         /* UNDERPUNKTER */
 
         $$("[data-sub]", row).forEach(sub => {
@@ -1849,7 +1764,7 @@ function addCollapseControl(row, main, item) {
       const detail = $("#" + key + "Detail");
 
       if (detail) {
-        detail.hidden = !["Ja","Nei"].includes(state.answers[key]);
+        detail.hidden = state.answers[key] !== "Ja";
       }
     }
   }
@@ -1894,7 +1809,7 @@ function addCollapseControl(row, main, item) {
       if (["atccDescription", "eltDescription", "trackingDescription"].includes(target.id)) {
         const key = target.id.replace("Description", "");
         const latest = eventsFor(answerEventKey(key)).at(-1);
-        if (latest && state.answers[key] && (key!=="atcc"||state.answers[key]==="Ja")) latest.note = target.value.trim();
+        if (latest && state.answers[key] && state.answers[key]==="Ja") latest.note = target.value.trim();
       }
 
       if (
@@ -2039,112 +1954,79 @@ function addCollapseControl(row, main, item) {
 
   function generateReport() {
     const police = policeHelicopter();
-    const separator = "----------------------------------------";
+    const separator = "---------------";
     const lines = [
       "SAVNET HELIKOPTER",
       "TG: " + getTalkgroups().join(" // "),
       separator,
+      "SISTE KJENTE POSISJON",
       "UTM: " + value("utmPosition"),
-      "Grader/desimalminutter: " + value("dmmPosition"),
-      "Stedsnavn: " + value("placeName"),
+      "Grader og desimalminutter: " + value("dmmPosition"),
+      "Stedsnavn og kommune: " + value("placeName"),
       ...((value("utmPosition") || value("dmmPosition") || looksDecimal(value("placeName"))) && !(value("utmPosition") && value("dmmPosition"))
         ? ["MERK: Ufullstendig/ikke konvertert posisjon - kontroller."] : []),
       separator,
-      "Ressurs-ID: " + normalizeResource(value("resourceId")),
-      "Reg.nr.: " + normalizeRegistration(value("registration")),
-      ...[["DDI 1","aircraftDdi1"],["DDI 2","aircraftDdi2"],["Satellitt","aircraftSat"],["Satellitt håndholdt","aircraftSatHandheld"]]
-        .filter(([,id]) => value(id)).map(([label,id]) => label + ": " + value(id)),
-      "Callsign: " + value("callsign"),
+      "HELIKOPTER",
+      "Ressurs ID: " + normalizeResource(value("resourceId")),
+      "Reg. nr: " + normalizeRegistration(value("registration")),
+      "Callsign (HD): " + value("callsign"),
       "POB: " + (state.pob ?? "")
     ];
-
-    const paxCount = $$("#traineeContainer .pax-row").length;
-    if (state.pob !== null) {
-      if (state.pob < 3) {
-        lines.push("MERK: POB under 3 - faktisk besetning må avklares.");
-      } else if (paxCount > Math.max(0,state.pob - 3)) {
-        lines.push("MERK: Avvik mellom POB og registrerte PAX.");
-      }
-    } else if (paxCount > 0) {
-      lines.push("MERK: POB ikke valgt - PAX-opplysninger er beholdt.");
-    }
-
+    const paxCount=$$("#traineeContainer .pax-row").length;
+    if(state.pob!==null&&state.pob<3)lines.push("MERK: POB under 3 - faktisk besetning må avklares.");
+    else if(state.pob!==null&&paxCount>Math.max(0,state.pob-3))lines.push("MERK: Avvik mellom POB og registrerte PAX.");
+    else if(state.pob===null&&paxCount>0)lines.push("MERK: POB ikke valgt - PAX-opplysninger er beholdt.");
+    const pax=paxLines();
     lines.push(
-      personLine("Pilot", "pilotName", "pilotPhone"),
-      personLine(police ? "PCM" : "HCM", "rescuerName", "rescuerPhone"),
-      personLine(police ? "PCM" : "Lege", "doctorName", "doctorPhone"),
-      ...paxLines(),
       separator,
+      "FLIGHT FOLLOWING",
       "Fra: " + value("fromLocation"),
       "Til: " + value("toLocation"),
       "Planlagt flyrute: " + value("plannedRoute"),
-      "Tatt av: " + formatTimeInput(value("departureTime")),
-      "ETA: " + formatTimeInput(value("etaTime")),
+      "Avgangstid: " + formatTimeInput(value("departureTime")),
+      "ETA landing: " + formatTimeInput(value("etaTime")),
       separator,
-      "Utløsende kriterium:",
-      ...[...state.criterion].sort().map(n => CRITERIA[n])
+      "CREWMANIFEST",
+      personLine("Pilot", "pilotName", "pilotPhone"),
+      personLine(police ? "PCM" : "HCM", "rescuerName", "rescuerPhone"),
+      personLine(police ? "PCM" : "Lege", "doctorName", "doctorPhone"),
+      ...(pax.length?pax:["PAX: "]),
+      separator,
+      "Utløsende kriterium for savnet helikopter:",
+      ...[...state.criterion].sort().map(n=>CRITERIA[n])
     );
-    if (state.criterion.includes(3)) {
-      lines.push("Observasjoner: " + value("observations"));
+    if(state.criterion.includes(3))lines.push("Observasjoner: "+value("observations"));
+    lines.push(separator,"Kronologisk aksjonslogg:");
+    // Global time order, including later changes of SAR answers.
+    const events=[...state.events].sort((a,b)=>a.time.getTime()-b.time.getTime()||a.id.localeCompare(b.id));
+    for(const event of events){
+      if(["i:v1","i:v2"].includes(event.key))continue;
+      if(event.key.startsWith("answer:")){
+        lines.push(clock(event.time)+" - "+event.title+(event.note?". "+event.note:""));
+        continue;
+      }
+      let note=event.note;
+      if(event.key===mainEventKey("h3"))note=getNote("h3");
+      if(event.key===mainEventKey("d3")){
+        if(!state.checked.d3)continue;
+        note=value("closureReason")||note;
+      }
+      if(event.key===mainEventKey("k5")&&state.answers.atcc)continue;
+      lines.push(clock(event.time)+" - "+event.title+(note?" - "+note:""));
     }
-
-    // Map each event to the checklist section where it originated.
-    const answerItems = {atcc:"k5",elt:"h1",tracking:"h1"};
-    const eventItem = event => {
-      const [type,id] = event.key.split(":");
-      if (type === "answer") return answerItems[id];
-      if (type === "i" || type === "s") return id;
-      return null;
+    // Old untimed checklist confirmations cannot be given invented times.
+    const completed={
+      k6:"Kontaktet aktuelle kilder som kan ha informasjon",
+      h1:"Iverksatt SAR-varsling og satt tiltak i AMIS",
+      h2:"Varslet nærmeste LA-ressurser i RW til savnet helikopter",
+      h7:"Ført fortløpende i AMIS og oppdatert ressurser og HRS i SAR-TG"
     };
-    const events = [...state.events].sort((a,b) =>
-      a.time.getTime() - b.time.getTime()
-    );
-    const completed = {
-      v1: "Hendelse opprettet i AMIS",
-      v2: "Satt tiltak OPL AMK og ressurs OPL A",
-      k6: "Kontaktet aktuelle kilder som kan ha informasjon",
-      h1: "Iverksatt SAR-varsling og satt tiltak i AMIS",
-      h2: "Varslet nærmeste LA-ressurser i RW til savnet helikopter",
-      h7: "Ført fortløpende i AMIS og oppdatert ressurser og HRS i SAR-TG"
-    };
-    for (const phase of PHASES) {
-      lines.push(separator);
-      const start = lines.length;
-      const ids = new Set(phase.items.map(i=>i.id));
-      // Completed untimed entries are shown without an invented timestamp.
-      for (const item of phase.items) {
-        if (!item.timed && item.id !== "d4" && mainChecked(item.id) && completed[item.id]) {
-          lines.push(completed[item.id]);
-        }
-      }
-      // Preserve chronological ordering within this section, including
-      // every recorded change of answer (not just the most recent answer).
-      for (const event of events) {
-        if (!ids.has(eventItem(event))) continue;
-        if (event.key.startsWith("answer:")) {
-          lines.push(clock(event.time) + " - " + event.title +
-            (event.note ? ". " + event.note : ""));
-          continue;
-        }
-        let note = event.note;
-        if (event.key === mainEventKey("h3")) note = getNote("h3");
-        if (event.key === mainEventKey("d3")) {
-          if (!state.checked.d3) continue;
-          note = value("closureReason") || note;
-        }
-        if (event.key === mainEventKey("k5") && state.answers.atcc) continue;
-        lines.push(clock(event.time) + " - " + event.title +
-          (note ? " - " + note : ""));
-      }
-      if (phase.id === "dokumentasjon" && (state.checked.d4 || value("deviationNumber"))) {
-        lines.push("Avviksnummer: " + (value("deviationNumber") || "Ikke angitt"));
-      }
-      if (lines.length === start) lines.pop();
+    for(const [id,title] of Object.entries(completed)){
+      if(id==="k6"&&anyContact())continue; // individual timed contacts already listed
+      if(mainChecked(id))lines.push("Ikke tidsfestet: "+title);
     }
-    // Preserve ordinary hyphens and normalize typographic dash characters
-    // in both generated text and pasted free text for AMIS.
-    return lines.join("\n").replace(/[\u2010-\u2015\u2212]/g,"-")
-      .replace(/[\u00a0\u202f]/g," ");
+    if(state.checked.d4||value("deviationNumber"))lines.push("Avviksnummer: "+(value("deviationNumber")||"Ikke angitt"));
+    return lines.join("\n").replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00a0\u202f]/g," ");
   }
 
   /* ==========================================================
@@ -2203,6 +2085,7 @@ function addCollapseControl(row, main, item) {
 
     try {
       refreshFilledFields();
+      refreshPhaseFolding();
       const next=generateReport();
       if(output.value!==next){
         const top=output.scrollTop,left=output.scrollLeft;
@@ -2388,9 +2271,7 @@ function addCollapseControl(row, main, item) {
       phase.open = true;
     });
 
-    $$(".sh-check-row").forEach(row => {
-      setCollapsed(row, false);
-    });
+    phaseFoldState.clear();
 
     updateReport();
 
@@ -2566,26 +2447,53 @@ function addCollapseControl(row, main, item) {
     $$("#missingHelicopterForm input:not([type=checkbox]),#missingHelicopterForm textarea").forEach(e=>e.classList.toggle("sar-filled",!!e.value.trim()));
   }
   function positionChanged(){updateReport();document.dispatchEvent(new Event("sar:changed"));}
-  function validLookup(stamp,controller){
-    return !controller.signal.aborted&&lookupController===controller&&positionStamp===stamp&&!positionDirty&&!$("#placeName").readOnly&&!value("placeName");
+  function validLookup(stamp,controller,timedOut=false){
+    return (!controller.signal.aborted||timedOut)&&lookupController===controller&&positionStamp===stamp&&!positionDirty&&!$("#placeName").readOnly&&!value("placeName");
   }
   // SSR's point results are sorted by category, NOT globally by distance.
   // Fetch every available page in the chosen radius before ranking by distance.
-  const REGIONAL_TYPES=new Set(["by","tettsted","bydel","statistisk tettsted","tettsteddel","bygdelag (bygd)","bygdelag","bygd","administrativ bydel"]);
-  const FALLBACK_TYPES=new Set(["grend","tettbebyggelse"]);
-  function choosePlace(rows,regionalOnly=false){
+  // Category + distance is a heuristic for readable overview-map names.
+  // Do not include streets, individual farms, buildings, small streams,
+  // small hills or minor terrain details.
+  const REGIONAL_TYPES=new Set(["by","tettsted","bydel","statistisk tettsted","tettsteddel","bygdelag bygd","bygdelag","bygd","administrativ bydel","grend","tettbebyggelse"]);
+  const LANDMARK_TYPES=new Set(["innsjø","vann","vatn","gruppe av vann","fjell","topp","fjelltopp","fjellområde","dal","dalføre","fjord","øy","øy i sjø","øygruppe","halvøy","halvøy i sjø","isbre","vidde","skogområde","landskapsområde"]);
+  function typeKey(text){return String(text||"").toLowerCase().replace(/[^a-zæøå0-9]+/g,"");}
+  const regionalKeys=new Set([...REGIONAL_TYPES].map(typeKey));
+  const landmarkKeys=new Set([...LANDMARK_TYPES].map(typeKey));
+  function choosePlace(rows){
     const candidates=[];
     for(const item of rows){
-      const type=String(item.navneobjekttype||"").toLowerCase().trim();
-      const regional=REGIONAL_TYPES.has(type);
-      if(!regional&&(regionalOnly||!FALLBACK_TYPES.has(type)))continue;
+      const type=typeKey(item.navneobjekttype);
+      const regional=regionalKeys.has(type);
+      if(!regional&&!landmarkKeys.has(type))continue;
       if(item.stedstatus&&String(item.stedstatus).toLowerCase()!=="aktiv")continue;
       const names=(item.stedsnavn||[]).filter(n=>n.skrivemåte&&/vedtatt|godkjent/i.test(n.skrivemåtestatus||"")&&!/historisk|privat|avslått/i.test(n.skrivemåtestatus||"")&&!/historisk/i.test(n.navnestatus||""));
-      const name=names.find(n=>/hovednavn/i.test(n.navnestatus||"")&&/vedtatt|godkjent/i.test(n.skrivemåtestatus||""))||names.find(n=>/vedtatt|godkjent/i.test(n.skrivemåtestatus||""))||names[0];
-      if(name&&Number.isFinite(item.meterFraPunkt)&&item.meterFraPunkt>=0)candidates.push({name:name.skrivemåte,distance:item.meterFraPunkt,regional});
+      const name=names.find(n=>/hovednavn/i.test(n.navnestatus||""))||names[0];
+      if(name&&Number.isFinite(item.meterFraPunkt)&&item.meterFraPunkt>=0){
+        // A modest bias towards settlements, NOT an absolute exclusion of nature.
+        // Example: nearby hill/lake wins over a village many km away.
+        const smallSettlement=["grend","tettbebyggelse"].includes(type);
+        const bias=smallSettlement?1000:regional?0:350;
+        candidates.push({name:name.skrivemåte,distance:item.meterFraPunkt,score:item.meterFraPunkt+bias,regional});
+      }
     }
-    candidates.sort((a,b)=>Number(b.regional)-Number(a.regional)||a.distance-b.distance||a.name.localeCompare(b.name,"nb-NO"));
+    candidates.sort((a,b)=>a.score-b.score||a.distance-b.distance||a.name.localeCompare(b.name,"nb-NO"));
     return candidates[0]||null;
+  }
+  async function lookupMunicipality(pos,signal){
+    const params=new URLSearchParams({nord:pos.lat.toFixed(7),ost:pos.lon.toFixed(7),koordsys:"4326"});
+    const r=await fetch("https://api.kartverket.no/kommuneinfo/v1/punkt?"+params,{signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+    if(!r.ok)throw Error("Kommuneoppslag feilet ("+r.status+").");
+    const data=await r.json();
+    if(typeof data.kommunenavn!=="string"||!data.kommunenavn.trim())throw Error("Ingen kommune funnet.");
+    return data.kommunenavn.trim();
+  }
+  function placeText(candidate,municipality){
+    const area=municipality?municipality.replace(/\s+kommune$/i,"")+" kommune":"";
+    // Position belongs to the municipality of the coordinate, not necessarily
+    // the municipality of the nearest named feature.
+    if(candidate)return "Nær "+candidate.name+(area?" - posisjon i "+area:" (kommune ikke avklart)");
+    return area;
   }
   async function fetchPlaces(pos,radius,signal){
     const params=new URLSearchParams({nord:pos.lat.toFixed(7),ost:pos.lon.toFixed(7),koordsys:"4326",radius:String(radius),treffPerSide:"500",side:"1",
@@ -2612,22 +2520,33 @@ function addCollapseControl(row, main, item) {
     if(value("placeName"))return;
     lookupController?.abort();
     const controller=new AbortController();lookupController=controller;
-    const timeout=setTimeout(()=>controller.abort(),15000);
+    let timedOut=false;
+    const timeout=setTimeout(()=>{timedOut=true;controller.abort();},15000);
     try{
       positionStatus("Søker etter stedsnavn …");
-      // Search 5 km first for familiar higher-level names. If the API
-      // truncates dense-area results, narrow until we have a complete subset.
-      let result=await fetchPlaces(pos,5000,controller.signal);
-      for(const radius of [2000,1000,500]){
-        if(!result.truncated)break;
-        result=await fetchPlaces(pos,radius,controller.signal);
+      // Run the searches independently: even if the name lookup fails, the
+      // independently verified municipality can be shown without guessing.
+      const namesRequest=(async()=>{
+        let result=await fetchPlaces(pos,5000,controller.signal);
+        for(const radius of [2000,1000,500]){
+          if(!result.truncated)break;
+          result=await fetchPlaces(pos,radius,controller.signal);
+        }
+        return choosePlace(result.rows);
+      })();
+      const [named,municipal]=await Promise.allSettled([namesRequest,lookupMunicipality(pos,controller.signal)]);
+      if(!validLookup(stamp,controller,timedOut))return;
+      const candidate=named.status==="fulfilled"?named.value:null;
+      const municipality=municipal.status==="fulfilled"?municipal.value:"";
+      if(!candidate&&!municipality){
+        positionStatus(named.status==="rejected"||municipal.status==="rejected"?"Stedsnavnoppslag feilet. Skriv område.":"Ingen egnet stedsnavn funnet. Skriv område.");
+        return;
       }
-      const candidate=choosePlace(result.rows);
-      if(!validLookup(stamp,controller))return;
-      if(!candidate){positionStatus("Ingen egnet stedsnavn funnet. Skriv område.");return;}
-      $("#placeName").value=candidate.name;
-      const distance=candidate.distance<1000?candidate.distance+" m":(candidate.distance/1000).toFixed(1).replace(".",",")+" km";
-      positionStatus("Kartverket: "+distance+" til navnepunkt. Kontroller.");
+      $("#placeName").value=placeText(candidate,municipality);
+      if(candidate){
+        const distance=candidate.distance<1000?candidate.distance+" m":(candidate.distance/1000).toFixed(1).replace(".",",")+" km";
+        positionStatus("Kartverket: "+distance+" til navnepunkt. "+(municipality?"Kontroller.":"Kommune ikke avklart."));
+      }else positionStatus("Kun kommune funnet. Fyll eventuelt inn kjent stedsnavn.");
       positionChanged();
     }catch(e){
       if(lookupController===controller&&positionStamp===stamp&&!positionDirty&&!value("placeName"))positionStatus("Stedsnavnoppslag feilet. Skriv område.");
@@ -2839,6 +2758,7 @@ function addCollapseControl(row, main, item) {
       setupFormEvents();
       setupPosition();
       setupChecklistEvents();
+      setupPhaseFolding();
       setupButtons();
 
       updateCrewRoles();
@@ -2846,7 +2766,7 @@ function addCollapseControl(row, main, item) {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.3-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.4-beta initialisert."
       );
 
     } catch (error) {

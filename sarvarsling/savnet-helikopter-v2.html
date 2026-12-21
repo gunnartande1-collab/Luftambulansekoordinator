@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Savnet helikopter | OPSIX</title>
 
-<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.3-beta">
+<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.4-beta">
 
-<script src="savnet-helikopter.js?v=4.1.3-beta" defer></script>
+<script src="savnet-helikopter.js?v=4.1.4-beta" defer></script>
 
-<script src="samarbeid.js?v=4.1.3-beta" defer></script>
+<script src="samarbeid.js?v=4.1.4-beta" defer></script>
 </head>
 
 <body class="savnet-side">
@@ -64,7 +64,7 @@
         </select>
 
         <div id="sarRecovery" class="sar-recovery" hidden></div>
-        <p class="sar-version">Versjon 4.1.3-beta</p>
+        <p class="sar-version">Versjon 4.1.4-beta</p>
 
       </div>
 
@@ -134,8 +134,8 @@
           </div>
 
           <div class="sh-field sh-mt">
-            <label for="placeName">Stedsnavn / område</label>
-            <input id="placeName" type="text" aria-describedby="positionStatus" placeholder="Stedsnavn eller Google Maps-koordinater">
+            <label for="placeName">Stedsnavn og kommune</label>
+            <input id="placeName" type="text" aria-describedby="positionStatus" placeholder="Stedsnavn / kommune eller Google Maps-koordinater">
             <p id="positionStatus" class="sh-info sar-position-status" role="status"></p>
           </div>
 
@@ -169,7 +169,7 @@
 
             </div>
 
-            <p id="pobStatus" role="status"></p>
+
 
           </div>
 
@@ -310,9 +310,14 @@
 
       <div class="sh-column sh-column-actions">
 
-        <section class="sh-section">
+        <details class="sh-section sh-phase" id="phase-criterion" open>
 
-          <h2>5. Utløsende kriterium</h2>
+          <summary class="sh-phase-heading">
+            <span>5. Utløsende kriterium</span>
+            <span class="sh-chevron" aria-hidden="true"></span>
+          </summary>
+
+          <div class="sh-phase-body">
 
           <div id="criteriaButtons" class="sh-criteria">
 
@@ -341,7 +346,8 @@
 
           </div>
 
-        </section>
+          </div>
+        </details>
 
         <!-- 6. VARSLING -->
 
@@ -438,7 +444,7 @@
         </button>
 
         <button type="button" id="sarEndAction" class="sh-reset sh-end" disabled>
-          Tøm og avslutt savnet helikopter
+          Avslutt savnet helikopter
         </button>
 
       </div>
