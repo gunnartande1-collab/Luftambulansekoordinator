@@ -1827,7 +1827,7 @@ body.savnet-side .sh-feedback {
 
 .sar-collaboration-actions {flex-wrap:wrap;}
 .sar-remote-editing {background:#c0c4c9!important;color:#30343a!important;}
-/* OPSIX 4.1.2 Beta â€“ kompakt samarbeid og utfylte felt */
+/* OPSIX 4.1.3 Beta â€“ kompakt samarbeid og utfylte felt */
 .savnet-side .sar-header {
   grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
   gap: 12px;
@@ -1887,7 +1887,7 @@ body.savnet-side .sh-feedback {
   .savnet-side .sar-header .sar-collaboration-bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
-/* 4.1.2 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
+/* 4.1.3 Beta: fullbredde avslutningsknapp nederst i rapportpanelet. */
 .savnet-side .sh-end {
   grid-column: 1 / -1;
 }
@@ -1924,4 +1924,41 @@ body.savnet-side .sh-feedback {
 .savnet-side .sar-settings-panel:has(#sarConflictList:not([hidden])) {
   max-height: min(75vh, 600px);
   overflow-y: auto;
+}
+
+/* 4.1.3: match widths and keep layouts stable through acknowledgement traffic. */
+.savnet-side .sar-aircraft-contacts {
+  grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
+  gap: 4px 7px;
+}
+.savnet-side .sar-aircraft-contacts input,
+.savnet-side .sh-person input { min-height: 34px; }
+.savnet-side .sar-session-notice {
+  /* Stable space independent of the arrival of acknowledgements. */
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0 12px 4px;
+  padding: 4px 10px;
+  overflow: auto;
+  line-height: 1.3;
+}
+.savnet-side .sar-session-notice[data-empty="true"] {
+  visibility: hidden;
+}
+.savnet-side #positionStatus {
+  height: 30px;
+  min-height: 30px;
+  overflow: auto;
+  margin: 2px 0 0;
+  line-height: 1.3;
+}
+.savnet-side #missingHelicopterForm .sh-sar-description textarea:not(.sar-filled):not(.sar-remote-editing) {
+  background: #fff;
+  color: #17212b;
+  -webkit-text-fill-color: #17212b;
+}
+.savnet-side #missingHelicopterForm .sh-sar-description textarea.sar-filled:not(.sar-remote-editing) {
+  background: #526a84;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
 }

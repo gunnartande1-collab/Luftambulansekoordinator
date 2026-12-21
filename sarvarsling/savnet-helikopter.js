@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.2-beta
+   JAVASCRIPT 4.1.3-beta
    ============================================================ */
 
 (() => {
@@ -960,24 +960,27 @@
   /* ==========================================================
      12. KOLLAPS AV SJEKKPUNKTER
      ========================================================== */
+function sarAnswered() {
+  return ["Ja","Nei"].includes(state.answers.elt)&&["Ja","Nei"].includes(state.answers.tracking);
+}
+function mainChecked(id) {
+  return Boolean(state.checked[id])||(id==="h1"&&sarAnswered());
+}
 function canCollapseItem(id) {
   if (id === "k6") {
     return false;
   }
 
-  if (!state.checked[id]) {
+  if (!mainChecked(id)) {
     return false;
   }
 
   if (id === "k5") {
-    return state.answers.atcc === "Nei";
+    return ["Ja","Nei"].includes(state.answers.atcc);
   }
 
   if (id === "h1") {
-    return (
-      state.answers.elt === "Nei" &&
-      state.answers.tracking === "Nei"
-    );
+    return sarAnswered();
   }
 
   return true;
@@ -1622,7 +1625,7 @@ function addCollapseControl(row, main, item) {
     const description = answerDescription(key);
     // Keep the former answer and its notes exactly as recorded.
     const latest = eventsFor(eventKey).at(-1);
-    if (latest && previous === "Ja") latest.note = description?.value.trim() || "";
+    if (latest && previous && (key!=="atcc"||previous==="Ja")) latest.note = description?.value.trim() || "";
     if (key === "atcc") {
       state.checked.k5 = true;
       removeEventsFor(mainEventKey("k5"));
@@ -1738,11 +1741,8 @@ function addCollapseControl(row, main, item) {
 
         if (!row) return;
 
-        const checked =
-          Boolean(state.checked[item.id]);
-
-        const wasChecked =
-          row.classList.contains("is-done");
+        const checked = mainChecked(item.id);
+        const hasContact = item.id==="k6" && Object.entries(state.sub).some(([key,active])=>key.startsWith("k6:")&&active);
 
         const checkbox = $(
           `[data-check="${item.id}"]`,
@@ -1755,29 +1755,14 @@ function addCollapseControl(row, main, item) {
 
         row.classList.toggle(
           "is-done",
-          checked
+          checked || hasContact
         );
 
-        /*
-          Kollaps automatisk ved gjennomføring.
-          Åpne automatisk ved fjerning av avhuking.
-
-          Manuell åpning beholdes selv om andre
-          felter i skjemaet oppdateres.
-        */
-
-    if (COLLAPSIBLE_ITEMS.has(item.id)) {
-  const ready = canCollapseItem(item.id);
-
-  const wasReady =
-    row.dataset.collapseReady === "true";
-
-  if (ready !== wasReady) {
-    setCollapsed(row, ready);
-  }
-
-  row.dataset.collapseReady = String(ready);
-}
+        // Keep the page stable: collapse only on a deliberate arrow click,
+        // never as a side effect of local or remote checkboxes / answers.
+        if (["k5","h1"].includes(item.id) && row.classList.contains("is-collapsed") && !canCollapseItem(item.id)) {
+          setCollapsed(row,false);
+        }
         /* UNDERPUNKTER */
 
         $$("[data-sub]", row).forEach(sub => {
@@ -1864,7 +1849,7 @@ function addCollapseControl(row, main, item) {
       const detail = $("#" + key + "Detail");
 
       if (detail) {
-        detail.hidden = state.answers[key] !== "Ja";
+        detail.hidden = !["Ja","Nei"].includes(state.answers[key]);
       }
     }
   }
@@ -1909,7 +1894,7 @@ function addCollapseControl(row, main, item) {
       if (["atccDescription", "eltDescription", "trackingDescription"].includes(target.id)) {
         const key = target.id.replace("Description", "");
         const latest = eventsFor(answerEventKey(key)).at(-1);
-        if (latest && state.answers[key] === "Ja") latest.note = target.value.trim();
+        if (latest && state.answers[key] && (key!=="atcc"||state.answers[key]==="Ja")) latest.note = target.value.trim();
       }
 
       if (
@@ -2054,22 +2039,17 @@ function addCollapseControl(row, main, item) {
 
   function generateReport() {
     const police = policeHelicopter();
-    // Blank lines instead of long sequences of hyphens, which some
-    // receiving applications turn into horizontal rules.
+    const separator = "----------------------------------------";
     const lines = [
       "SAVNET HELIKOPTER",
-      "",
-      "1. TG",
       "TG: " + getTalkgroups().join(" // "),
-      "",
-      "2. POSISJON",
+      separator,
       "UTM: " + value("utmPosition"),
       "Grader/desimalminutter: " + value("dmmPosition"),
       "Stedsnavn: " + value("placeName"),
-      ...((value("utmPosition") || value("dmmPosition")) && !(value("utmPosition") && value("dmmPosition"))
+      ...((value("utmPosition") || value("dmmPosition") || looksDecimal(value("placeName"))) && !(value("utmPosition") && value("dmmPosition"))
         ? ["MERK: Ufullstendig/ikke konvertert posisjon - kontroller."] : []),
-      "",
-      "3. CREW MANIFEST",
+      separator,
       "Ressurs-ID: " + normalizeResource(value("resourceId")),
       "Reg.nr.: " + normalizeRegistration(value("registration")),
       ...[["DDI 1","aircraftDdi1"],["DDI 2","aircraftDdi2"],["Satellitt","aircraftSat"],["Satellitt håndholdt","aircraftSatHandheld"]]
@@ -2094,15 +2074,14 @@ function addCollapseControl(row, main, item) {
       personLine(police ? "PCM" : "HCM", "rescuerName", "rescuerPhone"),
       personLine(police ? "PCM" : "Lege", "doctorName", "doctorPhone"),
       ...paxLines(),
-      "",
-      "4. FLIGHT FOLLOWING",
+      separator,
       "Fra: " + value("fromLocation"),
       "Til: " + value("toLocation"),
       "Planlagt flyrute: " + value("plannedRoute"),
       "Tatt av: " + formatTimeInput(value("departureTime")),
       "ETA: " + formatTimeInput(value("etaTime")),
-      "",
-      "5. UTLØSENDE KRITERIUM",
+      separator,
+      "Utløsende kriterium:",
       ...[...state.criterion].sort().map(n => CRITERIA[n])
     );
     if (state.criterion.includes(3)) {
@@ -2128,20 +2107,13 @@ function addCollapseControl(row, main, item) {
       h2: "Varslet nærmeste LA-ressurser i RW til savnet helikopter",
       h7: "Ført fortløpende i AMIS og oppdatert ressurser og HRS i SAR-TG"
     };
-    const phaseTitles = {
-      varsling: "6. VARSLING",
-      kontakt: "7. FORSØK PÅ KONTAKT",
-      havari: "8. MISTANKE OM / BEKREFTET HAVARI",
-      dokumentasjon: "9. AVSLUTNING"
-    };
-
     for (const phase of PHASES) {
-      lines.push("",phaseTitles[phase.id]);
+      lines.push(separator);
       const start = lines.length;
       const ids = new Set(phase.items.map(i=>i.id));
       // Completed untimed entries are shown without an invented timestamp.
       for (const item of phase.items) {
-        if (!item.timed && item.id !== "d4" && state.checked[item.id] && completed[item.id]) {
+        if (!item.timed && item.id !== "d4" && mainChecked(item.id) && completed[item.id]) {
           lines.push(completed[item.id]);
         }
       }
@@ -2167,7 +2139,7 @@ function addCollapseControl(row, main, item) {
       if (phase.id === "dokumentasjon" && (state.checked.d4 || value("deviationNumber"))) {
         lines.push("Avviksnummer: " + (value("deviationNumber") || "Ikke angitt"));
       }
-      if (lines.length === start) lines.push("Ingen tiltak registrert.");
+      if (lines.length === start) lines.pop();
     }
     // Preserve ordinary hyphens and normalize typographic dash characters
     // in both generated text and pasted free text for AMIS.
@@ -2231,7 +2203,14 @@ function addCollapseControl(row, main, item) {
 
     try {
       refreshFilledFields();
-      output.value = generateReport();
+      const next=generateReport();
+      if(output.value!==next){
+        const top=output.scrollTop,left=output.scrollLeft;
+        const selection=[output.selectionStart,output.selectionEnd];
+        output.value=next;
+        if(document.activeElement===output&&Number.isInteger(selection[0]))output.setSelectionRange(Math.min(selection[0],next.length),Math.min(selection[1],next.length));
+        output.scrollTop=top;output.scrollLeft=left;
+      }
 
       reportValid = true;
 
@@ -2524,10 +2503,20 @@ function addCollapseControl(row, main, item) {
     return {lat,lon};
   }
   function parseUtm(text) {
-    const m=text.trim().toUpperCase().replace(/^UTM\s*/,"").replace(/,/g,".").match(/^(\d{1,2})\s*([C-HJ-NP-X])\s+(-?\d{1,7}(?:\.\d+)?)\s+(\d{1,8}(?:\.\d+)?)$/);
-    if(!m) throw Error("UTM: angi sone, N/S eller breddegradsbelte, øst og nord.");
-    const band=m[2],hemi=band==="S"?"S":band==="N"?"N":band>="N"?"N":"S";
-    const zone=Number(m[1]),east=Number(m[3]),north=Number(m[4]);
+    const t=text.normalize("NFKC").trim().toUpperCase().replace(/Ø/g,"E");
+    // Kartverket / Transmed: Ø 5 958 66, N 66 450 92 UTM32N.
+    const tagged=t.match(/^E(?:AST)?\s+(-?\d[\d\s]*?(?:\.\d+)?)(?:\s*,\s*|\s+)N(?:ORTH)?\s+(\d[\d\s]*?(?:\.\d+)?)\s+UTM\s*(\d{1,2})\s*([NS])$/);
+    let zone,band,east,north;
+    if(tagged){
+      zone=Number(tagged[3]);band=tagged[4];
+      east=Number(tagged[1].replace(/\s/g,""));north=Number(tagged[2].replace(/\s/g,""));
+    }else{
+      const m=t.replace(/^UTM\s*/,"").replace(/,/g,".").match(/^(\d{1,2})\s*([C-HJ-NP-X])\s+(-?\d{1,7}(?:\.\d+)?)\s+(\d{1,8}(?:\.\d+)?)$/);
+      if(!m)throw Error("Kontroller UTM: sone, øst og nord.");
+      [,zone,band,east,north]=m;zone=Number(zone);east=Number(east);north=Number(north);
+    }
+    if(!Number.isFinite(east)||!Number.isFinite(north))throw Error("Ugyldig UTM-koordinat.");
+    const hemi=band==="S"?"S":band==="N"?"N":band>="N"?"N":"S";
     const pos=fromUtm(zone,hemi,east,north);
     if(!["N","S"].includes(band)){
       const i="CDEFGHJKLMNPQRSTUVWX".indexOf(band),lo=-80+i*8,hi=band==="X"?84:lo+8;
@@ -2536,100 +2525,171 @@ function addCollapseControl(row, main, item) {
     return {...pos,utm:{zone,hemi,east,north}};
   }
   function parseDmm(text) {
-    const t=text.toUpperCase().replace(/Ø/g,"E").replace(/,/g,".").replace(/[°º′’'"]/g," ").replace(/\s+/g," ").trim();
+    const t=text.normalize("NFKC").toUpperCase().replace(/Ø/g,"E").replace(/,/g,".").replace(/[°º′’'"]/g," ").replace(/\s+/g," ").trim();
     let m=t.match(/^([NS])\s*(\d{1,2})\s+(\d{1,2}(?:\.\d+)?)\s*([EW])\s*(\d{1,3})\s+(\d{1,2}(?:\.\d+)?)$/);
     if(!m){const q=t.match(/^(\d{1,2})\s+(\d{1,2}(?:\.\d+)?)\s*([NS])\s+(\d{1,3})\s+(\d{1,2}(?:\.\d+)?)\s*([EW])$/);if(q)m=[q[0],q[3],q[1],q[2],q[6],q[4],q[5]];}
-    if(!m)throw Error("Bruk grader og desimalminutter med N/S og E/W.");
+    if(!m)throw Error("Kontroller grader, desimalminutter og himmelretning.");
     const [,ns,d1,m1,ew,d2,m2]=m;
-    if(+m1>=60||+m2>=60||+d1>90||+d2>180)throw Error("Minutter må være under 60. Kontroller gradene.");
+    if(+m1>=60||+m2>=60||+d1>90||+d2>180||(+d1===90&&+m1>0)||(+d2===180&&+m2>0))throw Error("Ugyldige grader eller minutter.");
     const lat=(+d1+ +m1/60)*(ns==="S"?-1:1),lon=(+d2+ +m2/60)*(ew==="W"?-1:1);
     return {lat,lon,utm:toUtm(lat,lon)};
   }
-  function fmtUtm(u){return u.zone+u.hemi+" "+Math.round(u.east)+" "+Math.round(u.north);}
+  function parseDecimal(text) {
+    const t=text.trim();
+    const m=t.match(/^([+-]?\d{1,3}(?:\.\d+)?)\s*,\s*([+-]?\d{1,3}(?:\.\d+)?)$/)
+      ||t.match(/^([+-]?\d{1,3}[.,]\d+)\s+([+-]?\d{1,3}[.,]\d+)$/);
+    if(!m)throw Error("Bruk breddegrad, lengdegrad fra Google Maps.");
+    const lat=Number(m[1].replace(",",".")),lon=Number(m[2].replace(",","."));
+    return {lat,lon,utm:toUtm(lat,lon)};
+  }
+  function looksDecimal(text){return /^[\s+\-\d.,]+$/.test(text.trim())&&(/[,.]/.test(text));}
+  function fmtUtm(u){
+    const group=n=>{
+      const s=String(Math.round(Math.abs(n))).padStart(5,"0");
+      return (n<0?"-":"")+[s.slice(0,-5),s.slice(-5,-2),s.slice(-2)].filter(Boolean).join(" ");
+    };
+    return "Ø "+group(u.east)+", N "+group(u.north)+" UTM"+u.zone+u.hemi;
+  }
   function fmtDmm({lat,lon}){
-    function part(v,pos,neg,width){const whole=Math.round(Math.abs(v)*60000);return (v<0?neg:pos)+" "+String(Math.floor(whole/60000)).padStart(width,"0")+"° "+(whole%60000/1000).toFixed(3).padStart(6,"0")+"′";}
-    return part(lat,"N","S",2)+" "+part(lon,"E","W",3);
+    function part(v,pos,neg,width){
+      const whole=Math.round(Math.abs(v)*60000);
+      return String(Math.floor(whole/60000)).padStart(width,"0")+"° "+(whole%60000/1000).toFixed(3).padStart(6,"0")+"' "+(v<0?neg:pos);
+    }
+    return part(lat,"N","S",2)+" "+part(lon,"Ø","W",2);
   }
   const COORD_IDS=["utmPosition","dmmPosition"];
-  let positionStamp="",lookupController=null,positionDirty=false;
-  function positionStatus(message){const e=$("#positionStatus");e.textContent=message;e.hidden=!message;}
-  function positionImported(){lookupController?.abort();lookupController=null;positionStamp=COORD_IDS.map(value).join("|");positionDirty=false;positionStatus("");}
+  const POSITION_IDS=[...COORD_IDS,"placeName"];
+  let positionStamp="",lookupController=null,positionDirty=false,positionSource=null;
+  function positionStatus(message){const e=$("#positionStatus");if(e&&e.textContent!==message)e.textContent=message;}
+  function positionImported(){lookupController?.abort();lookupController=null;positionStamp=COORD_IDS.map(value).join("|");positionDirty=false;positionSource=null;positionStatus("");}
   function refreshFilledFields(){
     $$("#missingHelicopterForm input:not([type=checkbox]),#missingHelicopterForm textarea").forEach(e=>e.classList.toggle("sar-filled",!!e.value.trim()));
   }
   function positionChanged(){updateReport();document.dispatchEvent(new Event("sar:changed"));}
-  function validLookup(pos,stamp,controller){
-    return !controller.signal.aborted&&$("#sarPlaceLookup").checked&&positionStamp===stamp&&!positionDirty&&!$("#placeName").readOnly&&!value("placeName");
+  function validLookup(stamp,controller){
+    return !controller.signal.aborted&&lookupController===controller&&positionStamp===stamp&&!positionDirty&&!$("#placeName").readOnly&&!value("placeName");
+  }
+  // SSR's point results are sorted by category, NOT globally by distance.
+  // Fetch every available page in the chosen radius before ranking by distance.
+  const REGIONAL_TYPES=new Set(["by","tettsted","bydel","statistisk tettsted","tettsteddel","bygdelag (bygd)","bygdelag","bygd","administrativ bydel"]);
+  const FALLBACK_TYPES=new Set(["grend","tettbebyggelse"]);
+  function choosePlace(rows,regionalOnly=false){
+    const candidates=[];
+    for(const item of rows){
+      const type=String(item.navneobjekttype||"").toLowerCase().trim();
+      const regional=REGIONAL_TYPES.has(type);
+      if(!regional&&(regionalOnly||!FALLBACK_TYPES.has(type)))continue;
+      if(item.stedstatus&&String(item.stedstatus).toLowerCase()!=="aktiv")continue;
+      const names=(item.stedsnavn||[]).filter(n=>n.skrivemåte&&/vedtatt|godkjent/i.test(n.skrivemåtestatus||"")&&!/historisk|privat|avslått/i.test(n.skrivemåtestatus||"")&&!/historisk/i.test(n.navnestatus||""));
+      const name=names.find(n=>/hovednavn/i.test(n.navnestatus||"")&&/vedtatt|godkjent/i.test(n.skrivemåtestatus||""))||names.find(n=>/vedtatt|godkjent/i.test(n.skrivemåtestatus||""))||names[0];
+      if(name&&Number.isFinite(item.meterFraPunkt)&&item.meterFraPunkt>=0)candidates.push({name:name.skrivemåte,distance:item.meterFraPunkt,regional});
+    }
+    candidates.sort((a,b)=>Number(b.regional)-Number(a.regional)||a.distance-b.distance||a.name.localeCompare(b.name,"nb-NO"));
+    return candidates[0]||null;
+  }
+  async function fetchPlaces(pos,radius,signal){
+    const params=new URLSearchParams({nord:pos.lat.toFixed(7),ost:pos.lon.toFixed(7),koordsys:"4326",radius:String(radius),treffPerSide:"500",side:"1",
+      filtrer:"metadata,navn.navneobjekttype,navn.meterFraPunkt,navn.stedstatus,navn.stedsnavn"});
+    async function page(side){
+      const q=new URLSearchParams(params);q.set("side",String(side));
+      const r=await fetch("https://api.kartverket.no/stedsnavn/v1/punkt?"+q,{signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+      if(!r.ok)throw Error("Stedsnavnoppslag feilet ("+r.status+").");
+      const data=await r.json();
+      if(!Array.isArray(data.navn))throw Error("Uventet svar fra Kartverket.");
+      return data;
+    }
+    const first=await page(1),rows=[...first.navn];
+    // metadata can be an estimate; keep fetching until an actual short page.
+    if(rows.length<500)return {rows,truncated:false};
+    for(let side=2;side<=10;side++){
+      const result=await page(side);
+      rows.push(...result.navn);
+      if(result.navn.length<500)return {rows,truncated:false};
+    }
+    return {rows,truncated:true};
   }
   async function lookupPlace(pos,stamp){
-    if(!$("#sarPlaceLookup").checked||value("placeName"))return;
+    if(value("placeName"))return;
     lookupController?.abort();
     const controller=new AbortController();lookupController=controller;
-    const timeout=setTimeout(()=>controller.abort(),8000);
+    const timeout=setTimeout(()=>controller.abort(),15000);
     try{
-      positionStatus("Søker etter større stedsnavn …");
-      const params=new URLSearchParams({nord:pos.lat.toFixed(6),ost:pos.lon.toFixed(6),koordsys:"4326",radius:"5000",treffPerSide:"500"});
-      const candidates=[];
-      for(let side=1;side<=10;side++){
-        params.set("side",String(side));
-        const r=await fetch("https://api.kartverket.no/stedsnavn/v1/punkt?"+params,{signal:controller.signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
-        if(!r.ok)throw Error("Oppslag feilet");
-        const data=await r.json(),rows=data.navn||[];
-        for(const item of rows){
-          const type=String(item.navneobjekttype||"").toLowerCase();
-          if(!/^(by|tettsted|tettstad|bydel|grend|bygd|bygdelag|tettbebyggelse|tettbebyggelseområde|bygdeby|bebygd område|forstad)$/i.test(type))continue;
-          const names=item.stedsnavn||[];
-          const name=(names.find(n=>n.skrivemåtestatus==="Vedtatt")||names[0])?.skrivemåte;
-          if(name&&Number.isFinite(item.meterFraPunkt))candidates.push({name,distance:item.meterFraPunkt});
-        }
-        if(rows.length<500||side*500>=Number(data.metadata?.totaltAntallTreff||Infinity))break;
+      positionStatus("Søker etter stedsnavn …");
+      // Search 5 km first for familiar higher-level names. If the API
+      // truncates dense-area results, narrow until we have a complete subset.
+      let result=await fetchPlaces(pos,5000,controller.signal);
+      for(const radius of [2000,1000,500]){
+        if(!result.truncated)break;
+        result=await fetchPlaces(pos,radius,controller.signal);
       }
-      if(!validLookup(pos,stamp,controller))return;
-      candidates.sort((a,b)=>a.distance-b.distance);
-      if(!candidates.length){positionStatus("Ingen større stedsnavn innen 5 km. Skriv område manuelt.");return;}
-      $("#placeName").value=candidates[0].name;
-      positionStatus("Forslag fra Kartverket – kontroller stedsnavnet.");
+      const candidate=choosePlace(result.rows);
+      if(!validLookup(stamp,controller))return;
+      if(!candidate){positionStatus("Ingen egnet stedsnavn funnet. Skriv område.");return;}
+      $("#placeName").value=candidate.name;
+      const distance=candidate.distance<1000?candidate.distance+" m":(candidate.distance/1000).toFixed(1).replace(".",",")+" km";
+      positionStatus("Kartverket: "+distance+" til navnepunkt. Kontroller.");
       positionChanged();
     }catch(e){
-      if(positionStamp===stamp&&!positionDirty&&!value("placeName")&&lookupController===controller)positionStatus("Stedsnavnoppslag ikke tilgjengelig. Skriv område manuelt.");
-    }finally{clearTimeout(timeout);}
+      if(lookupController===controller&&positionStamp===stamp&&!positionDirty&&!value("placeName"))positionStatus("Stedsnavnoppslag feilet. Skriv område.");
+    }finally{clearTimeout(timeout);if(lookupController===controller)lookupController=null;}
+  }
+  function applyPosition(pos){
+    lookupController?.abort();
+    $("#utmPosition").value=fmtUtm(pos.utm);
+    $("#dmmPosition").value=fmtDmm(pos);
+    $("#placeName").value="";
+    positionDirty=false;positionSource=null;positionStamp=COORD_IDS.map(value).join("|");
+    positionStatus("");positionChanged();lookupPlace(pos,positionStamp);
+  }
+  function parsePosition(id,text){
+    if(id==="utmPosition")return parseUtm(text);
+    if(id==="dmmPosition")return parseDmm(text);
+    return parseDecimal(text);
   }
   function commitPosition(id){
-    if(!COORD_IDS.includes(id)||!positionDirty)return;
+    if(!POSITION_IDS.includes(id)||!positionDirty||id!==positionSource)return;
     const source=$("#"+id);
     if(source.readOnly)return;
-    positionDirty=false;
-    if(!source.value.trim()){positionImported();positionChanged();return;}
-    try{
-      const pos=id==="utmPosition"?parseUtm(source.value):parseDmm(source.value);
-      $("#utmPosition").value=fmtUtm(pos.utm);$("#dmmPosition").value=fmtDmm(pos);
-      positionStamp=COORD_IDS.map(value).join("|");
-      positionStatus("");
-      positionChanged();
-      lookupPlace(pos,positionStamp);
-    }catch(e){positionStatus(e.message);positionChanged();}
+    positionDirty=false;positionSource=null;
+    const raw=source.value.trim();
+    if(!raw){positionImported();positionChanged();return;}
+    if(id==="placeName"&&!looksDecimal(raw)){positionStatus("");positionChanged();return;}
+    try{applyPosition(parsePosition(id,raw));}
+    catch(e){
+      if(id==="placeName"){for(const k of COORD_IDS)$("#"+k).value="";}
+      positionStatus(e.message);positionChanged();
+    }
   }
   function setupPosition(){
-    for(const id of COORD_IDS){
+    for(const id of POSITION_IDS){
       const source=$("#"+id);
       source.addEventListener("input",()=>{
-        lookupController?.abort();
-        positionDirty=true;
-        $("#"+COORD_IDS.find(x=>x!==id)).value="";
-        $("#placeName").value="";
-        positionStatus("Konverteres når du går ut av feltet eller trykker Enter.");
+        lookupController?.abort();lookupController=null;
+        positionDirty=true;positionSource=id;
+        if(COORD_IDS.includes(id)){
+          $("#"+COORD_IDS.find(x=>x!==id)).value="";
+          $("#placeName").value="";
+          positionStatus("Konverteres ved Enter eller når du går ut.");
+        }else if(looksDecimal(source.value)){
+          for(const k of COORD_IDS)$("#"+k).value="";
+          positionStatus("Konverteres ved Enter eller når du går ut.");
+        }else positionStatus("");
         positionChanged();
+      });
+      source.addEventListener("paste",event=>{
+        if(source.readOnly)return;
+        const raw=event.clipboardData?.getData("text/plain")?.trim();
+        if(!raw||id==="placeName"&&!looksDecimal(raw))return;
+        try{
+          const pos=parsePosition(id,raw);
+          event.preventDefault();applyPosition(pos);
+        }catch{
+          // Invalid input is left editable and validated when leaving the field.
+        }
       });
       source.addEventListener("blur",()=>commitPosition(id));
       source.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();commitPosition(id);source.blur();}});
     }
-    $("#placeName").addEventListener("input",()=>{lookupController?.abort();positionStatus("");});
-    $("#sarPlaceLookup").addEventListener("change",()=>{
-      if(!$("#sarPlaceLookup").checked){lookupController?.abort();positionStatus("");return;}
-      if(!value("placeName")&&!$("#placeName").readOnly&&value("utmPosition")&&value("dmmPosition")){
-        try{lookupPlace(parseUtm(value("utmPosition")),positionStamp);}catch{}
-      }
-    });
   }
 
   // Samarbeidsadapter: kun data som faktisk hører sammen deler revisjon.
@@ -2737,7 +2797,7 @@ function addCollapseControl(row, main, item) {
     }
     if('criterion' in data)refreshCriteria();
     if('field:registration' in data)updateCrewRoles();
-    refreshChecklist();$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
+    refreshChecklist();if('item:h3' in data)$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
   }
   function sharedLabel(key){
     if(key.startsWith('item:'))return ITEM_MAP.get(key.slice(5))?.title||key;
@@ -2786,7 +2846,7 @@ function addCollapseControl(row, main, item) {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.2-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.3-beta initialisert."
       );
 
     } catch (error) {

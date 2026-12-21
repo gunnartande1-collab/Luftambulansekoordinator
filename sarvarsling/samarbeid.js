@@ -61,7 +61,7 @@ const $=s=>document.querySelector(s);
         </button>
 
         <p class="sar-start-info">
-          Testversjon 4.1.2 Beta.
+          Testversjon 4.1.3 Beta.
           Kun fiktive opplysninger.
           Ikke godkjent for operativ bruk.
         </p>
@@ -103,7 +103,7 @@ const $=s=>document.querySelector(s);
     return bar;
   }
 
-const VERSION='4.1.2-beta', DAY=86400000, storageKey='opsix-sar-412-beta-session';
+const VERSION='4.1.3-beta', DAY=86400000, storageKey='opsix-sar-413-beta-session';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const form=()=>$('#missingHelicopterForm');
@@ -115,9 +115,9 @@ let expires=0,expired=false,expiryPrompt=false,closedReason='expired',ending=fal
 let stopped='',connecting=false,generation=0,lastMessage=0,retryDelay=1000;
 let conflictSignature='';
 function save(){try{if(session)sessionStorage.setItem(storageKey,JSON.stringify(session));else sessionStorage.removeItem(storageKey);}catch{}}
-function status(t){const n=$('#sarSessionNotice');n.textContent=t;n.hidden=!t;}
+function status(t){const n=$('#sarSessionNotice');if(n.textContent!==t)n.textContent=t;n.dataset.empty=String(!t);}
 function startStatus(t){const n=$('#sarStartStatus');n.textContent=t;n.hidden=!t;}
-function show(active){$('#sarStartScreen').hidden=active;$('#sarCollaborationBar').hidden=!active;$('.app-shell').hidden=!active;}
+function show(active){$('#sarStartScreen').hidden=active;$('#sarCollaborationBar').hidden=!active;$('.app-shell').hidden=!active;$('#sarSessionNotice').hidden=!active;}
 function send(x){
   try{if(ws?.readyState===1){ws.send(JSON.stringify(x));return true;}}catch{}
   return false;
@@ -213,7 +213,7 @@ function controls(){
   else if(shared&&!hydrated)status('Henter aksjonen – vent på første synkronisering.');
   else if(shared&&!ready)status('Frakoblet – du kan fortsette lokalt. Endringer venter på synkronisering. Ikke lukk siden.');
   else if(shared&&hasIssues())status('Konflikt eller avvist verdi i '+(conflicts.size+invalid.size)+' felt. Se tannhjulet. Øvrige felt kan fortsatt brukes.');
-  else if(shared&&dirty())status('Synkroniserer endringer …');
+  else if(shared&&pending&&Date.now()-pending.at>1000)status('Synkroniserer endringer …');
   else status('');
 }
 function cancelConnection(){
