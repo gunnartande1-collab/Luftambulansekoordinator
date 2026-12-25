@@ -61,7 +61,7 @@ const $=s=>document.querySelector(s);
         </button>
 
         <p class="sar-start-info">
-          Testversjon 4.1.5 Beta.
+          Testversjon 4.1.7 Beta.
           Kun fiktive opplysninger.
           Ikke godkjent for operativ bruk.
         </p>

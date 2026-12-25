@@ -1979,3 +1979,48 @@ html body.savnet-side .app-shell { padding-top: 3px; }
   padding-inline: 5px;
   overflow-wrap: anywhere;
 }
+
+/* 4.1.6: PAX-ikon og plass til reg.nr. med helikoptertype. */
+.savnet-side .sh-role .pax-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: block;
+}
+@media (min-width: 381px) {
+  .savnet-side .sar-aircraft-identity {
+    grid-template-columns: minmax(0,.85fr) minmax(0,1.55fr) minmax(0,.85fr);
+  }
+}
+
+/* 4.1.7: lokal nummerfil, faste feltstÃ¸rrelser ogsÃ¥ ved to GSM/SAT-numre. */
+.savnet-side .sar-directory-settings {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sh-border-light);
+}
+.savnet-side .sar-directory-settings input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--sh-text);
+}
+.savnet-side .sar-directory-settings p { margin: 0; }
+.savnet-side .sar-settings-panel {
+  width: min(260px, calc(100vw - 24px));
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+}
+.savnet-side .sar-aircraft-contacts textarea {
+  min-height: 50px;
+  height: 50px;
+  resize: none;
+  overflow-y: auto;
+  cursor: default;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.savnet-side .sar-aircraft-contacts .sar-handheld-field,
+.savnet-side .sar-aircraft-contacts .sar-contact-status { grid-column: 1 / -1; }
+.savnet-side .sar-contact-status { margin: 0; min-height: 28px; line-height: 1.3; }

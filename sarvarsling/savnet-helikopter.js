@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.5-beta
+   JAVASCRIPT 4.1.7-beta
    ============================================================ */
 
 (() => {
@@ -614,42 +614,199 @@
 
   function normalizeRegistration(raw) {
     const original = String(raw || "").trim();
-
     if (!original) return "";
-
-    const clean = original
-      .toUpperCase()
-      .replace(/[\s-]/g, "");
-
-    if (/^[A-Z]{3}$/.test(clean)) {
-      return "LN-" + clean;
-    }
-
-    if (/^LN[A-Z0-9]{3}$/.test(clean)) {
-      return "LN-" + clean.slice(2);
-    }
-
+    const withoutType = original.replace(/^((?:LN[\s-]*)?[A-Z]{3})\s*\([^()]*\)$/i, "$1");
+    const clean = withoutType.toUpperCase().replace(/[\s-]/g, "");
+    if (/^[A-Z]{3}$/.test(clean)) return "LN-" + clean;
+    if (/^LN[A-Z0-9]{3}$/.test(clean)) return "LN-" + clean.slice(2);
     return original.toUpperCase();
   }
 
   function policeHelicopter() {
-    return /^LN-OR[ABC]$/.test(
-      normalizeRegistration(value("registration"))
-    );
+    return /^LN-OR[ABC]$/.test(normalizeRegistration(value("registration")));
   }
 
-  // Verifiserte kontaktdata fylles inn her når registeret er mottatt.
-  // Nøkkel = registreringsnummer; verdi = {ddi1, ddi2, sat, satHandheld}.
-  const AIRCRAFT_CONTACTS = Object.freeze({});
-  const CONTACT_IDS = {aircraftDdi1:"ddi1", aircraftDdi2:"ddi2", aircraftSat:"sat", aircraftSatHandheld:"satHandheld"};
+  // Offentlig typeregister (foreløpig testliste, NLA-oversikt 27.09.2024).
+  // Sambandsnumre ligger ALDRI i denne filen eller på samarbeidsserveren.
+  const AIRCRAFT_REGISTER = Object.freeze({
+    "LN-ORA": Object.freeze({model: "AW169", callsign: "HEP01"}),
+    "LN-ORB": Object.freeze({model: "AW169", callsign: "HEP02"}),
+    "LN-ORC": Object.freeze({model: "AW169", callsign: "HEP03"}),
+    "LN-OUD": Object.freeze({model: "H135 T3H"}),
+    "LN-OUE": Object.freeze({model: "H135 T3H"}),
+    "LN-OUF": Object.freeze({model: "H135 T3H"}),
+    "LN-OUG": Object.freeze({model: "H135 T3H"}),
+    "LN-OUH": Object.freeze({model: "H135 T3H"}),
+    "LN-OUJ": Object.freeze({model: "H135 T3H"}),
+    "LN-OOO": Object.freeze({model: "H145 D2"}),
+    "LN-OOR": Object.freeze({model: "H145 D2"}),
+    "LN-OOT": Object.freeze({model: "H145 D2"}),
+    "LN-OOX": Object.freeze({model: "H145 D2"}),
+    "LN-OOA": Object.freeze({model: "H145 D3"}),
+    "LN-OOB": Object.freeze({model: "H145 D3"}),
+    "LN-OOU": Object.freeze({model: "H145 D3"}),
+    "LN-OTH": Object.freeze({model: "H145 D3"}),
+    "LN-OTI": Object.freeze({model: "H145 D3"}),
+    "LN-OTJ": Object.freeze({model: "H145 D3"}),
+    "LN-OTK": Object.freeze({model: "H145 D3"}),
+    "LN-OTN": Object.freeze({model: "H145 D3"}),
+    "LN-ODL": Object.freeze({model: "AW139"}),
+    "LN-ODM": Object.freeze({model: "AW139"})
+  });
+  const CONTACT_IDS = Object.freeze({
+    aircraftDdi1: "ddi1", aircraftDdi2: "ddi2",
+    aircraftGsm: "gsm", aircraftSat: "sat",
+    aircraftSatHandheld: "handheld"
+  });
+  const BASE_IDS = new Set(["1-1","1-2","1-7","1-3","1-4","1-5","3-1","3-3","3-5","4-1","4-2","5-1","5-2","5-3","5-4"]);
+  let lastRegistration = "";
+  let privateContacts = null;
+  let directoryLoad = 0;
+
+  function aircraftEntry(raw) {
+    return AIRCRAFT_REGISTER[normalizeRegistration(raw)] || {};
+  }
+
+  function formatRegistration(raw) {
+    const registration = normalizeRegistration(raw);
+    const model = aircraftEntry(registration).model;
+    return model ? registration + " (" + model + ")" : registration;
+  }
+
+  // Kontroller formatet før en hel registerversjon tas i bruk.
+  // Alle nummer skal være strenger, slik at innledende nuller beholdes.
+  function validateContactDirectory(data) {
+    const record = v => v !== null && typeof v === "object" && !Array.isArray(v);
+    const exact = (v, keys) => record(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v,k));
+    const ddi = v => typeof v === "string" && /^\d{8}$/.test(v);
+    const sat = v => typeof v === "string" && /^00[1-9]\d{9,14}$/.test(v);
+    const parseDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+      Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
+    const require = condition => { if (!condition) throw new Error("Ugyldig registerformat."); };
+
+    require(exact(data, ["schema","sourceDate","aircraft","bases"]) &&
+      data.schema === 1 && parseDate(data.sourceDate) && record(data.aircraft) && record(data.bases));
+    const aircraft = Object.create(null), bases = Object.create(null);
+    for (const [key, entry] of Object.entries(data.aircraft)) {
+      require(/^LN-[A-Z]{3}$/.test(key) && Object.hasOwn(AIRCRAFT_REGISTER,key) && !/^LN-OR[ABC]$/.test(key));
+      require(exact(entry, ["ddi1","ddi2","gsm","sat"]) && ddi(entry.ddi1) && ddi(entry.ddi2) && entry.ddi1 !== entry.ddi2 && sat(entry.sat));
+      require(Array.isArray(entry.gsm) && entry.gsm.length >= 1 && entry.gsm.length <= 2);
+      require(entry.gsm.every(x => exact(x, ["number","network"]) && ddi(x.number) && ["","Telenor","Telia"].includes(x.network)));
+      require(new Set(entry.gsm.map(x => x.number)).size === entry.gsm.length);
+      if (entry.gsm.length === 2) require(new Set(entry.gsm.map(x => x.network)).size === 2 && entry.gsm.every(x => x.network));
+      aircraft[key] = {ddi1: entry.ddi1, ddi2: entry.ddi2, gsm: entry.gsm.map(x => ({number:x.number,network:x.network})), sat: entry.sat};
+    }
+    for (const [key, entry] of Object.entries(data.bases)) {
+      require(BASE_IDS.has(key));
+      if (key === "1-7") {
+        require(exact(entry, ["uses"]) && Array.isArray(entry.uses) && entry.uses.length === 2 && entry.uses.includes("1-1") && entry.uses.includes("1-2"));
+        bases[key] = {uses:["1-1","1-2"]};
+      } else {
+        require(exact(entry, ["handheld"]) && sat(entry.handheld));
+        bases[key] = {handheld:entry.handheld};
+      }
+    }
+    if (bases["1-7"]) require(bases["1-1"] && bases["1-2"]);
+    return {sourceDate:data.sourceDate,aircraft,bases};
+  }
+
+  function dateLabel(date) { return date.split("-").reverse().join("."); }
+
+  function displayContact(id, text) {
+    const field = $("#"+id);
+    if (field && field.value !== text) field.value = text;
+  }
+
   function updateAircraftContacts() {
-    const entry = AIRCRAFT_CONTACTS[normalizeRegistration(value("registration"))] || {};
-    for (const [id,key] of Object.entries(CONTACT_IDS)) {
-      const field = $("#"+id);
-      if (field) field.value = entry[key] || "";
+    const reg = normalizeRegistration(value("registration"));
+    const base = normalizeResource(value("resourceId")).match(/^LA (\d+-\d+)$/)?.[1];
+    const entry = privateContacts?.aircraft[reg];
+    const b = base && privateContacts?.bases[base];
+
+    // Fire fartøyrelaterte felt oppdateres fra REG.NR, aldri fra basen.
+    displayContact("aircraftDdi1", entry ? formatPhoneNumber(entry.ddi1) : "");
+    displayContact("aircraftDdi2", entry ? formatPhoneNumber(entry.ddi2) : "");
+    displayContact("aircraftGsm", entry ? entry.gsm.map(g => formatPhoneNumber(g.number) + (g.network ? " (" + g.network + ")" : "")).join("\n") : "");
+    displayContact("aircraftSat", entry?.sat || "");
+
+    // Håndholdt SAT følger ressurs-ID. Ikke gjett hvilken av 1-1 eller 1-2 LA 1-7 bruker.
+    let handheld = "";
+    if (b && !policeHelicopter()) {
+      handheld = b.uses
+        ? b.uses.map(id => "LA " + id + ": " + privateContacts.bases[id].handheld).join("\n")
+        : b.handheld || "";
+    }
+    displayContact("aircraftSatHandheld", handheld);
+
+    const status = $("#sarContactStatus");
+    if (status) {
+      status.textContent = privateContacts
+        ? "Testregister " + dateLabel(privateContacts.sourceDate) + " – numre må verifiseres."
+        : "Last inn lokal nummerfil under innstillinger.";
     }
   }
+
+  function setupContactDirectory() {
+    const input = $("#sarContactFile");
+    const clear = $("#sarForgetContacts");
+    const status = $("#sarDirectoryStatus");
+    if (!input || !clear || !status) return;
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      input.value = "";
+      if (!file) return;
+      const generation = ++directoryLoad;
+      // Ved bytte av register tømmes gamle numre umiddelbart.
+      privateContacts = null;
+      clear.disabled = true;
+      updateAircraftContacts();
+      updateReport();
+      status.textContent = "Leser lokal fil …";
+      try {
+        if (file.size > 100000) throw new Error("Filen er for stor.");
+        const parsed = validateContactDirectory(JSON.parse(await file.text()));
+        if (generation !== directoryLoad) return;
+        privateContacts = parsed;
+        clear.disabled = false;
+        status.textContent = "Lastet lokalt: " + Object.keys(parsed.aircraft).length + " fartøy, " + Object.keys(parsed.bases).length + " baser.";
+      } catch {
+        if (generation !== directoryLoad) return;
+        status.textContent = "Filen kunne ikke leses. Ingen numre lastet.";
+      } finally {
+        if (generation === directoryLoad) {
+          updateAircraftContacts();
+          updateReport();
+        }
+      }
+    });
+    clear.addEventListener("click", () => {
+      ++directoryLoad;
+      privateContacts = null;
+      input.value = "";
+      clear.disabled = true;
+      status.textContent = "Ingen lokal nummerfil lastet.";
+      updateAircraftContacts();
+      updateReport();
+    });
+  }
+
+  // Automatisk callsign ved faktisk lokal endring av registreringen.
+  // Import fra LA2 skal ikke skape nye skrivinger til et annet delt felt.
+  // Et manuelt korrigert callsign beholdes ved fokusbytte og synkronisering.
+  function registrationChanged() {
+    const registration = normalizeRegistration(value("registration"));
+    const field = $("#callsign");
+    if (registration !== lastRegistration && field && !field.readOnly) {
+      const next = aircraftEntry(registration).callsign;
+      const previous = aircraftEntry(lastRegistration).callsign;
+      if (next) field.value = next;
+      else if (previous && field.value === previous) field.value = "";
+    }
+    updateCrewRoles();
+  }
+
   function updateCrewRoles() {
+    lastRegistration = normalizeRegistration(value("registration"));
     updateAircraftContacts();
     const police = policeHelicopter();
 
@@ -731,10 +888,25 @@
   function createPaxRow() {
     const row = make("div", "sh-person pax-row");
     const role = make("div", "sh-role");
-    const icon = make("img");
-
-    icon.src = "../img/hospitant.svg";
-    icon.alt = "";
+    // Inline SVG: PAX-ikonet er uavhengig av filsti og manglende bildefil.
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns, "svg");
+    icon.setAttribute("class", "pax-icon");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "1.8");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("focusable", "false");
+    const head = document.createElementNS(ns, "circle");
+    head.setAttribute("cx", "12");
+    head.setAttribute("cy", "6");
+    head.setAttribute("r", "3");
+    const body = document.createElementNS(ns, "path");
+    body.setAttribute("d", "M5 21v-3a7 7 0 0 1 14 0v3M5 21h14");
+    icon.append(head, body);
 
     role.append(
       icon,
@@ -1761,8 +1933,9 @@ function refreshPhaseCompletion() {
       const target = event.target;
 
       if (target.id === "registration") {
-        updateCrewRoles();
+        registrationChanged();
       }
+      if (target.id === "resourceId") updateAircraftContacts();
 
       if (target.closest("#traineeContainer")) {
         maintainPax();
@@ -1825,11 +1998,10 @@ function refreshPhaseCompletion() {
       }
 
       if (target.id === "registration") {
-        target.value = normalizeRegistration(
-          target.value
-        );
-
-        updateCrewRoles();
+        if (!target.readOnly) {
+          target.value = formatRegistration(target.value);
+          registrationChanged();
+        }
       }
 
       const isPhoneField =
@@ -1846,10 +2018,9 @@ function refreshPhaseCompletion() {
         );
       }
 
-      if (target.id === "resourceId") {
-        target.value = normalizeResource(
-          target.value
-        );
+      if (target.id === "resourceId" && !target.readOnly) {
+        target.value = normalizeResource(target.value);
+        updateAircraftContacts();
       }
 
       if (
@@ -1934,7 +2105,7 @@ function refreshPhaseCompletion() {
       separator,
       "HELIKOPTER",
       "Ressurs ID: " + normalizeResource(value("resourceId")),
-      "Reg. nr: " + normalizeRegistration(value("registration")),
+      "Reg. nr: " + formatRegistration(value("registration")),
       "Callsign (HD): " + value("callsign"),
       "POB: " + (state.pob ?? "")
     ];
@@ -2680,6 +2851,7 @@ function refreshPhaseCompletion() {
     }
     if('criterion' in data)refreshCriteria();
     if('field:registration' in data)updateCrewRoles();
+    else if('field:resourceId' in data)updateAircraftContacts();
     refreshChecklist();if('item:h3' in data)$$('.sh-nbko-note').forEach(autoGrowTextarea);updateReport();
   }
   function sharedLabel(key){
@@ -2710,6 +2882,7 @@ function refreshPhaseCompletion() {
 
     try {
       setupSettings();
+      setupContactDirectory();
 
       initializeTgRegister();
       buildChecklist();
@@ -2729,7 +2902,7 @@ function refreshPhaseCompletion() {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.5-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.7-beta initialisert."
       );
 
     } catch (error) {

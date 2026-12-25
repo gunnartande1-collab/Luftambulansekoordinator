@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Savnet helikopter | OPSIX</title>
 
-<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.5-beta">
+<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.7-beta">
 
-<script src="savnet-helikopter.js?v=4.1.5-beta" defer></script>
+<script src="savnet-helikopter.js?v=4.1.7-beta" defer></script>
 
-<script src="samarbeid.js?v=4.1.5-beta" defer></script>
+<script src="samarbeid.js?v=4.1.7-beta" defer></script>
 </head>
 
 <body class="savnet-side">
@@ -63,8 +63,15 @@
           <option value="light">Lys modus</option>
         </select>
 
+        <div class="sar-directory-settings">
+          <label for="sarContactFile">Lokalt nummerregister (test)</label>
+          <input id="sarContactFile" type="file" accept=".json,application/json" autocomplete="off">
+          <p id="sarDirectoryStatus" class="sh-info" role="status">Ingen lokal nummerfil lastet.</p>
+          <button type="button" id="sarForgetContacts" class="sar-small-button" disabled>Fjern nummerregister</button>
+        </div>
+
         <div id="sarRecovery" class="sar-recovery" hidden></div>
-        <p class="sar-version">Versjon 4.1.5-beta</p>
+        <p class="sar-version">Versjon 4.1.7-beta</p>
 
       </div>
 
@@ -147,7 +154,7 @@
 
           <h2>3. Crew manifest</h2>
 
-          <div class="sh-grid-3">
+          <div class="sh-grid-3 sar-aircraft-identity">
 
             <div class="sh-field">
               <label for="resourceId">Ressurs-ID</label>
@@ -166,11 +173,13 @@
 
           </div>
 
-          <div class="sar-aircraft-contacts sh-grid-2 sh-mt">
+          <div class="sar-aircraft-contacts sh-grid-2 sh-mt" aria-describedby="sarContactStatus">
             <div class="sh-field"><label for="aircraftDdi1">DDI 1</label><input id="aircraftDdi1" type="tel" readonly placeholder="Ikke registrert"></div>
             <div class="sh-field"><label for="aircraftDdi2">DDI 2</label><input id="aircraftDdi2" type="tel" readonly placeholder="Ikke registrert"></div>
+            <div class="sh-field"><label for="aircraftGsm">GSM</label><textarea id="aircraftGsm" rows="2" readonly placeholder="Ikke registrert"></textarea></div>
             <div class="sh-field"><label for="aircraftSat">Satellitt</label><input id="aircraftSat" type="tel" readonly placeholder="Ikke registrert"></div>
-            <div class="sh-field"><label for="aircraftSatHandheld">Satellitt håndholdt</label><input id="aircraftSatHandheld" type="tel" readonly placeholder="Ikke registrert"></div>
+            <div class="sh-field sar-handheld-field"><label for="aircraftSatHandheld">Satellitt håndholdt</label><textarea id="aircraftSatHandheld" rows="2" readonly placeholder="Ikke registrert"></textarea></div>
+            <p id="sarContactStatus" class="sh-info sar-contact-status">Last inn lokal nummerfil under innstillinger.</p>
           </div>
 
           <div class="sh-field sh-mt">
