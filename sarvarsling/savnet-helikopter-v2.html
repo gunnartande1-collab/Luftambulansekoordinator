@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Savnet helikopter | OPSIX</title>
 
-<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.8-beta">
+<link rel="stylesheet" href="savnet-helikopter-v2.css?v=4.1.10-beta">
 
-<script src="savnet-helikopter.js?v=4.1.8-beta" defer></script>
+<script src="savnet-helikopter.js?v=4.1.10-beta" defer></script>
 
-<script src="samarbeid.js?v=4.1.8-beta" defer></script>
+<script src="samarbeid.js?v=4.1.10-beta" defer></script>
 </head>
 
 <body class="savnet-side">
@@ -64,7 +64,7 @@
         </select>
 
         <div id="sarRecovery" class="sar-recovery" hidden></div>
-        <p class="sar-version">Versjon 4.1.8-beta</p>
+        <p class="sar-version">Versjon 4.1.10-beta</p>
 
       </div>
 
@@ -172,7 +172,7 @@
             <div class="sh-field"><label for="aircraftGsm">GSM</label><textarea id="aircraftGsm" rows="2" readonly placeholder="Ikke registrert"></textarea></div>
             <div class="sh-field"><label for="aircraftSat">Satellitt</label><input id="aircraftSat" type="tel" readonly placeholder="Ikke registrert"></div>
             <div class="sh-field sar-handheld-field"><label for="aircraftSatHandheld">Satellitt håndholdt</label><textarea id="aircraftSatHandheld" rows="2" readonly placeholder="Ikke registrert"></textarea></div>
-            <p id="sarContactStatus" class="sh-info sar-contact-status">Sambandsregister kontrolleres ved oppstart.</p>
+            <p id="sarContactStatus" class="sh-info sar-contact-status" role="status" hidden></p>
           </div>
 
           <div class="sh-field sh-mt">

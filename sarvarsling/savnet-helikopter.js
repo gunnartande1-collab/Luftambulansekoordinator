@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.8-beta
+   JAVASCRIPT 4.1.10-beta
    ============================================================ */
 
 (() => {
@@ -769,24 +769,18 @@
     }
   })();
 
-  function dateLabel(date) { return date.split("-").reverse().join("."); }
-
   function displayContact(id, text) {
     const field = $("#"+id);
     if (field && field.value !== text) field.value = text;
   }
 
-  function updateAircraftContacts() {
+  // Ett oppslag for både skjema og rapport, slik at rapporten aldri
+  // tar med gamle telefonnumre fra en tidligere registrering eller base.
+  function lookupAircraftContacts() {
     const reg = normalizeRegistration(value("registration"));
     const base = normalizeResource(value("resourceId")).match(/^LA (\d+-\d+)$/)?.[1];
     const entry = contactDirectory?.aircraft[reg];
     const b = base && contactDirectory?.bases[base];
-
-    // Fire fartøyrelaterte felt oppdateres fra REG.NR, aldri fra basen.
-    displayContact("aircraftDdi1", entry ? formatPhoneNumber(entry.ddi1) : "");
-    displayContact("aircraftDdi2", entry ? formatPhoneNumber(entry.ddi2) : "");
-    displayContact("aircraftGsm", entry ? entry.gsm.map(g => formatPhoneNumber(g.number) + (g.network ? " (" + g.network + ")" : "")).join("\n") : "");
-    displayContact("aircraftSat", entry?.sat || "");
 
     // Håndholdt SAT følger ressurs-ID. Ikke gjett hvilken av 1-1 eller 1-2 LA 1-7 bruker.
     let handheld = "";
@@ -795,12 +789,24 @@
         ? b.uses.map(id => "LA " + id + ": " + contactDirectory.bases[id].handheld).join("\n")
         : b.handheld || "";
     }
-    displayContact("aircraftSatHandheld", handheld);
+    return {
+      aircraftDdi1: entry ? formatPhoneNumber(entry.ddi1) : "",
+      aircraftDdi2: entry ? formatPhoneNumber(entry.ddi2) : "",
+      aircraftGsm: entry ? entry.gsm.map(g => formatPhoneNumber(g.number) + (g.network ? " (" + g.network + ")" : "")).join("\n") : "",
+      aircraftSat: entry?.sat || "",
+      aircraftSatHandheld: handheld
+    };
+  }
 
+  function updateAircraftContacts() {
+    for (const [id, text] of Object.entries(lookupAircraftContacts())) {
+      displayContact(id, text);
+    }
     const status = $("#sarContactStatus");
     if (status) {
+      status.hidden = Boolean(contactDirectory);
       status.textContent = contactDirectory
-        ? "Testregister " + dateLabel(contactDirectory.sourceDate) + " – numre må verifiseres."
+        ? ""
         : "Sambandsregister utilgjengelig – kontroller numrene i godkjent oversikt.";
     }
   }
@@ -2107,6 +2113,9 @@ function refreshPhaseCompletion() {
   function generateReport() {
     const police = policeHelicopter();
     const separator = "---------------";
+    const contacts = lookupAircraftContacts();
+    // Flere verdier i samme felt (LA 1-7, OTK/OTN) på én lesbar rapportlinje.
+    const reportContact = id => contacts[id].split("\n").filter(Boolean).join(" / ");
     const lines = [
       "SAVNET HELIKOPTER",
       "TG: " + getTalkgroups().join(" // "),
@@ -2122,6 +2131,11 @@ function refreshPhaseCompletion() {
       "Ressurs ID: " + normalizeResource(value("resourceId")),
       "Reg. nr: " + formatRegistration(value("registration")),
       "Callsign (HD): " + value("callsign"),
+      "DDI 1: " + reportContact("aircraftDdi1"),
+      "DDI 2: " + reportContact("aircraftDdi2"),
+      "GSM: " + reportContact("aircraftGsm"),
+      "Satellitt: " + reportContact("aircraftSat"),
+      "Satellitt håndholdt: " + reportContact("aircraftSatHandheld"),
       "POB: " + (state.pob ?? "")
     ];
     const paxCount=$$("#traineeContainer .pax-row").length;
@@ -2916,7 +2930,7 @@ function refreshPhaseCompletion() {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.8-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.10-beta initialisert."
       );
 
     } catch (error) {
