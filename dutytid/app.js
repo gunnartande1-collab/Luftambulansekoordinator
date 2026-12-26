@@ -181,7 +181,7 @@ function render(){
   const c=r?beregn(r,now):null;renderNotice();
   $("nav").querySelectorAll("button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===tab);b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false");b.disabled=!r&&b.dataset.tab!=="crew"});
   const headings={home:"Kjøre- og hviletid",history:"Vakthistorikk",crew:"Ressurs og mannskap"};
-  $("page-title").textContent=headings[tab];$("page-subtitle").hidden=tab!=="home";
+  $("page-title").textContent=headings[tab];
   $("app").innerHTML=tab==="home"&&r?resourceCard(r)+registration(r)+'<div id="alert-panel">'+alertCard(r,c,now)+'</div><div id="metrics">'+duty(r,c)+'</div>':
     tab==="history"&&r?historyPage(r,c,now):crew();
   alertKey=c?JSON.stringify([c.uncertain,c.alert?.at,c.alert?.reason]):null;
