@@ -1993,20 +1993,7 @@ html body.savnet-side .app-shell { padding-top: 3px; }
   }
 }
 
-/* 4.1.7: lokal nummerfil, faste feltstÃ¸rrelser ogsÃ¥ ved to GSM/SAT-numre. */
-.savnet-side .sar-directory-settings {
-  display: grid;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--sh-border-light);
-}
-.savnet-side .sar-directory-settings input[type="file"] {
-  width: 100%;
-  min-width: 0;
-  font-size: 11px;
-  color: var(--sh-text);
-}
-.savnet-side .sar-directory-settings p { margin: 0; }
+/* 4.1.8: faste feltstÃ¸rrelser ogsÃ¥ ved to GSM/SAT-numre. */
 .savnet-side .sar-settings-panel {
   width: min(260px, calc(100vw - 24px));
   max-height: min(80vh, 640px);

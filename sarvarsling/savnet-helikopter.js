@@ -1,6 +1,6 @@
 /* ============================================================
    OPSIX – SAVNET HELIKOPTER
-   JAVASCRIPT 4.1.7-beta
+   JAVASCRIPT 4.1.8-beta
    ============================================================ */
 
 (() => {
@@ -627,7 +627,7 @@
   }
 
   // Offentlig typeregister (foreløpig testliste, NLA-oversikt 27.09.2024).
-  // Sambandsnumre ligger ALDRI i denne filen eller på samarbeidsserveren.
+  // Nummerregisteret nedenfor er innebygd i klienten etter ønske fra eier.
   const AIRCRAFT_REGISTER = Object.freeze({
     "LN-ORA": Object.freeze({model: "AW169", callsign: "HEP01"}),
     "LN-ORB": Object.freeze({model: "AW169", callsign: "HEP02"}),
@@ -660,8 +660,56 @@
   });
   const BASE_IDS = new Set(["1-1","1-2","1-7","1-3","1-4","1-5","3-1","3-3","3-5","4-1","4-2","5-1","5-2","5-3","5-4"]);
   let lastRegistration = "";
-  let privateContacts = null;
-  let directoryLoad = 0;
+  // =============================================================
+  // SAMBANDSREGISTER – REDIGER NUMRENE HER VED ENDRINGER.
+  // Kilde: innsendt NLA-oversikt, datert 27.09.2024. Kontroller mot
+  // gjeldende godkjent oversikt. Ved publisering av denne JavaScript-
+  // filen blir alle numrene synlige i kildekoden for alle besøkende.
+  // Oppdater sourceDate når en ny godkjent oversikt er innarbeidet.
+  // =============================================================
+  const BUILTIN_CONTACT_DIRECTORY = {
+    "schema": 1,
+    "sourceDate": "2024-09-27",
+    "aircraft": {
+      "LN-OUD": {"ddi1": "87895841", "ddi2": "87895842", "gsm": [{"number": "48276405", "network": ""}], "sat": "00881631405231"},
+      "LN-OUE": {"ddi1": "87895851", "ddi2": "87895852", "gsm": [{"number": "94856570", "network": ""}], "sat": "00881622407916"},
+      "LN-OUF": {"ddi1": "87895861", "ddi2": "87895862", "gsm": [{"number": "48293931", "network": ""}], "sat": "00881631401815"},
+      "LN-OUG": {"ddi1": "87895871", "ddi2": "87895872", "gsm": [{"number": "94866689", "network": ""}], "sat": "00881622406994"},
+      "LN-OUH": {"ddi1": "87895881", "ddi2": "87895882", "gsm": [{"number": "48172597", "network": ""}], "sat": "00881622487215"},
+      "LN-OUJ": {"ddi1": "87895891", "ddi2": "87895892", "gsm": [{"number": "48002343", "network": ""}], "sat": "00881652415484"},
+      "LN-OOA": {"ddi1": "87895991", "ddi2": "87895992", "gsm": [{"number": "90093596", "network": ""}], "sat": "00881652441509"},
+      "LN-OOB": {"ddi1": "87895811", "ddi2": "87895812", "gsm": [{"number": "90732638", "network": ""}], "sat": "00881623482972"},
+      "LN-OOO": {"ddi1": "87895901", "ddi2": "87895902", "gsm": [{"number": "48057313", "network": ""}], "sat": "00881622407320"},
+      "LN-OOR": {"ddi1": "87895921", "ddi2": "87895922", "gsm": [{"number": "48041304", "network": ""}], "sat": "00881622407452"},
+      "LN-OOT": {"ddi1": "87895931", "ddi2": "87895932", "gsm": [{"number": "48046956", "network": ""}], "sat": "00881622408000"},
+      "LN-OOU": {"ddi1": "87895941", "ddi2": "87895942", "gsm": [{"number": "90511363", "network": ""}], "sat": "00881622407319"},
+      "LN-OOX": {"ddi1": "87895951", "ddi2": "87895952", "gsm": [{"number": "94881626", "network": ""}], "sat": "00881622407946"},
+      "LN-OTH": {"ddi1": "87895981", "ddi2": "87895982", "gsm": [{"number": "46800484", "network": ""}], "sat": "00881623435158"},
+      "LN-OTI": {"ddi1": "87895801", "ddi2": "87895802", "gsm": [{"number": "90774525", "network": ""}], "sat": "00881652412573"},
+      "LN-OTJ": {"ddi1": "87895791", "ddi2": "87895792", "gsm": [{"number": "90175498", "network": ""}], "sat": "00881652412689"},
+      "LN-OTK": {"ddi1": "87895781", "ddi2": "87895782", "gsm": [{"number": "96042396", "network": "Telenor"}, {"number": "40302853", "network": "Telia"}], "sat": "00881622407321"},
+      "LN-OTN": {"ddi1": "87895911", "ddi2": "87895912", "gsm": [{"number": "96043259", "network": "Telenor"}, {"number": "40337230", "network": "Telia"}], "sat": "00881652417438"},
+      "LN-ODL": {"ddi1": "87895961", "ddi2": "87895962", "gsm": [{"number": "94865279", "network": ""}], "sat": "00881652417570"},
+      "LN-ODM": {"ddi1": "87895971", "ddi2": "87895972", "gsm": [{"number": "47655817", "network": ""}], "sat": "00881652415523"}
+    },
+    "bases": {
+      "1-1": {"handheld": "00881652439199"},
+      "1-2": {"handheld": "00881652438921"},
+      "1-3": {"handheld": "00881652437925"},
+      "1-4": {"handheld": "00881652437949"},
+      "1-5": {"handheld": "00881652436549"},
+      "3-1": {"handheld": "00881652436512"},
+      "3-3": {"handheld": "00881652436564"},
+      "3-5": {"handheld": "00881652436543"},
+      "4-1": {"handheld": "00881652439261"},
+      "4-2": {"handheld": "00881652436485"},
+      "5-1": {"handheld": "00881652414469"},
+      "5-2": {"handheld": "00881652436572"},
+      "5-3": {"handheld": "00881652438079"},
+      "5-4": {"handheld": "00881652436533"},
+      "1-7": {"uses": ["1-1", "1-2"]}
+    }
+  };
 
   function aircraftEntry(raw) {
     return AIRCRAFT_REGISTER[normalizeRegistration(raw)] || {};
@@ -710,6 +758,17 @@
     return {sourceDate:data.sourceDate,aircraft,bases};
   }
 
+  // Valider én gang ved oppstart. Et feilaktig register skal ikke stoppe
+  // resten av skjemaet eller føre til at feil nummer vises.
+  const contactDirectory = (() => {
+    try {
+      return validateContactDirectory(BUILTIN_CONTACT_DIRECTORY);
+    } catch {
+      console.error("OPSIX: Sambandsregisteret er ugyldig. Kontaktfeltene står tomme.");
+      return null;
+    }
+  })();
+
   function dateLabel(date) { return date.split("-").reverse().join("."); }
 
   function displayContact(id, text) {
@@ -720,8 +779,8 @@
   function updateAircraftContacts() {
     const reg = normalizeRegistration(value("registration"));
     const base = normalizeResource(value("resourceId")).match(/^LA (\d+-\d+)$/)?.[1];
-    const entry = privateContacts?.aircraft[reg];
-    const b = base && privateContacts?.bases[base];
+    const entry = contactDirectory?.aircraft[reg];
+    const b = base && contactDirectory?.bases[base];
 
     // Fire fartøyrelaterte felt oppdateres fra REG.NR, aldri fra basen.
     displayContact("aircraftDdi1", entry ? formatPhoneNumber(entry.ddi1) : "");
@@ -733,61 +792,17 @@
     let handheld = "";
     if (b && !policeHelicopter()) {
       handheld = b.uses
-        ? b.uses.map(id => "LA " + id + ": " + privateContacts.bases[id].handheld).join("\n")
+        ? b.uses.map(id => "LA " + id + ": " + contactDirectory.bases[id].handheld).join("\n")
         : b.handheld || "";
     }
     displayContact("aircraftSatHandheld", handheld);
 
     const status = $("#sarContactStatus");
     if (status) {
-      status.textContent = privateContacts
-        ? "Testregister " + dateLabel(privateContacts.sourceDate) + " – numre må verifiseres."
-        : "Last inn lokal nummerfil under innstillinger.";
+      status.textContent = contactDirectory
+        ? "Testregister " + dateLabel(contactDirectory.sourceDate) + " – numre må verifiseres."
+        : "Sambandsregister utilgjengelig – kontroller numrene i godkjent oversikt.";
     }
-  }
-
-  function setupContactDirectory() {
-    const input = $("#sarContactFile");
-    const clear = $("#sarForgetContacts");
-    const status = $("#sarDirectoryStatus");
-    if (!input || !clear || !status) return;
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      input.value = "";
-      if (!file) return;
-      const generation = ++directoryLoad;
-      // Ved bytte av register tømmes gamle numre umiddelbart.
-      privateContacts = null;
-      clear.disabled = true;
-      updateAircraftContacts();
-      updateReport();
-      status.textContent = "Leser lokal fil …";
-      try {
-        if (file.size > 100000) throw new Error("Filen er for stor.");
-        const parsed = validateContactDirectory(JSON.parse(await file.text()));
-        if (generation !== directoryLoad) return;
-        privateContacts = parsed;
-        clear.disabled = false;
-        status.textContent = "Lastet lokalt: " + Object.keys(parsed.aircraft).length + " fartøy, " + Object.keys(parsed.bases).length + " baser.";
-      } catch {
-        if (generation !== directoryLoad) return;
-        status.textContent = "Filen kunne ikke leses. Ingen numre lastet.";
-      } finally {
-        if (generation === directoryLoad) {
-          updateAircraftContacts();
-          updateReport();
-        }
-      }
-    });
-    clear.addEventListener("click", () => {
-      ++directoryLoad;
-      privateContacts = null;
-      input.value = "";
-      clear.disabled = true;
-      status.textContent = "Ingen lokal nummerfil lastet.";
-      updateAircraftContacts();
-      updateReport();
-    });
   }
 
   // Automatisk callsign ved faktisk lokal endring av registreringen.
@@ -2882,7 +2897,6 @@ function refreshPhaseCompletion() {
 
     try {
       setupSettings();
-      setupContactDirectory();
 
       initializeTgRegister();
       buildChecklist();
@@ -2902,7 +2916,7 @@ function refreshPhaseCompletion() {
       updateReport();
 
       console.info(
-        "OPSIX – Savnet helikopter 4.1.7-beta initialisert."
+        "OPSIX – Savnet helikopter 4.1.8-beta initialisert."
       );
 
     } catch (error) {
